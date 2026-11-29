@@ -18,6 +18,10 @@
                 @if (Model.EpisodeLabel is not null)
                 {
                     <a class="h5 d-block mt-1 mb-0 link-warning" href="@url">@Model.EpisodeLabel</a>
+                    @if (Model.EpisodeOriginalName is not null)
+                    {
+                        <div class="episode-original small">@Model.EpisodeOriginalName</div>
+                    }
                 }
             </div>
         </div>
@@ -40,7 +44,7 @@
             <div class="mb-3">
                 <label asp-for="Body" class="form-label"></label>
                 <textarea asp-for="Body" class="form-control" rows="8" maxlength="5000"
-                          placeholder="¿Qué te pareció? Mínimo 10 caracteres."></textarea>
+                          placeholder="¿Qué te pareció? Podés dejarlo vacío y guardar solo el puntaje."></textarea>
                 <div class="form-text">Texto plano. No se acepta HTML.</div>
                 <span asp-validation-for="Body" class="text-danger small"></span>
             </div>
@@ -58,7 +62,7 @@
         @if (Model.IsEdit)
         {
             <hr class="my-4" />
-            <form method="post" action="@url/review/borrar" data-confirm="¿Borrar tu review? No se puede deshacer.">
+            <form method="post" action="@url/review/borrar" data-confirm="¿Borrar tu review? No se puede deshacer." asp-antiforgery="true">
                 <button type="submit" class="btn btn-outline-danger btn-sm">Borrar mi review</button>
             </form>
         }

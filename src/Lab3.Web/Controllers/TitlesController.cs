@@ -23,7 +23,7 @@ public class TitlesController(
     // ---------- Detalle ----------
 
     [HttpGet("")]
-    public async Task<IActionResult> Details(string tipo, int id, CancellationToken ct)
+    public async Task<IActionResult> Details(string tipo, int id, string? orden, bool sinSpoilers = false, int rpagina = 1, CancellationToken ct = default)
     {
         if (Display.ParseSlug(tipo) is not { } type) return NotFound();
 
@@ -42,19 +42,33 @@ public class TitlesController(
         var title = await catalog.SyncTitleAsync(detail, ct);
         var me = User.UserId();
 
-        var reviews = await db.Reviews
-            .Where(r => r.TitleId == title.Id && r.EpisodeId == null)
-            .OrderByDescending(r => r.Likes.Count)
-            .ThenByDescending(r => r.CreatedAt)
+        var all = db.Reviews.Where(r => r.TitleId == title.Id && r.EpisodeId == null);
+
+        // Puntaje de la comunidad: AVG(Rating) sobre todos los puntajes, con o sin texto (PLAN.md §5).
+        var summary = await ReviewStats.SummaryAsync(all, ct);
+
+        // Reviews con texto: ordenadas, filtrables y paginadas de a 20 (PLAN-2 fase 11).
+        orden = ReviewStats.NormalizeSort(orden);
+        var listed = all.WithText();
+        if (sinSpoilers) listed = listed.Where(r => !r.HasSpoilers);
+        var textCount = await listed.CountAsync(ct);
+        var pages = Math.Max(1, (int)Math.Ceiling(textCount / (double)ReviewPageSize));
+        rpagina = Math.Clamp(rpagina, 1, pages);
+        var reviews = await listed.Sorted(orden)
+            .Skip((rpagina - 1) * ReviewPageSize).Take(ReviewPageSize)
             .ToItems(me)
             .ToListAsync(ct);
 
-        // Puntaje de la comunidad: AVG(Rating) sobre Reviews (PLAN.md §5).
-        double? average = reviews.Count > 0 ? Math.Round(reviews.Average(r => r.Rating), 1) : null;
+        // Mi review o puntaje (puede no estar en la página actual o no tener texto).
+        var mine = me is null ? null : await all.Where(r => r.UserId == me).ToItems(me).FirstOrDefaultAsync(ct);
 
         BookmarkStatus? bookmark = null;
+        List<(int Id, string Name)> myLists = [];
         if (me is not null)
         {
+            myLists = (await db.UserLists.Where(l => l.UserId == me).OrderByDescending(l => l.UpdatedAt)
+                    .Select(l => new { l.Id, l.Name }).Take(50).ToListAsync(ct))
+                .Select(l => (l.Id, l.Name)).ToList();
             bookmark = await db.Bookmarks
                 .Where(b => b.UserId == me && b.TitleId == title.Id)
                 .Select(b => (BookmarkStatus?)b.Status)
@@ -65,15 +79,24 @@ public class TitlesController(
         {
             Detail = detail,
             TitleId = title.Id,
-            CommunityAverage = average,
-            CommunityCount = reviews.Count,
+            CommunityAverage = summary.Average,
+            CommunityCount = summary.Count,
+            Summary = summary,
             Reviews = reviews,
-            MyReview = reviews.FirstOrDefault(r => r.IsMine),
+            ReviewCount = textCount,
+            ReviewSort = orden,
+            HideSpoilers = sinSpoilers,
+            ReviewPage = rpagina,
+            ReviewPages = pages,
+            MyReview = mine,
             MyBookmark = bookmark,
+            MyLists = myLists,
             YouTubeEnabled = youtube.IsConfigured,
             IsReleased = Release.IsReleased(detail.ReleaseDate, Display.Today(clock)),
         });
     }
+
+    private const int ReviewPageSize = 20;
 
     // ---------- Review: crear / editar / borrar ----------
 
@@ -87,7 +110,7 @@ public class TitlesController(
         if (NotReleased(title) is { } blocked) return blocked;
 
         var me = User.UserId()!;
-        var existing = await db.Reviews.FirstOrDefaultAsync(r => r.UserId == me && r.TitleId == title.Id && r.EpisodeId == null, ct);
+        var existing = await db.Reviews.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.UserId == me && r.TitleId == title.Id && r.EpisodeId == null, ct);
 
         var model = FormFor(title);
         if (existing is not null)
@@ -110,8 +133,9 @@ public class TitlesController(
         if (NotReleased(title) is { } blocked) return blocked;
 
         var me = User.UserId()!;
-        var existing = await db.Reviews.FirstOrDefaultAsync(r => r.UserId == me && r.TitleId == title.Id && r.EpisodeId == null, ct);
+        var existing = await db.Reviews.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.UserId == me && r.TitleId == title.Id && r.EpisodeId == null, ct);
 
+        ReviewRules.ValidateBody(input, ModelState);
         if (!ModelState.IsValid)
         {
             var model = FormFor(title);
@@ -131,17 +155,17 @@ public class TitlesController(
                 UserId = me,
                 TitleId = title.Id,
                 Rating = input.Rating!.Value,
-                Body = input.Body.Trim(),
+                Body = input.Body?.Trim() ?? "",
                 HasSpoilers = input.HasSpoilers,
                 CreatedAt = now,
                 UpdatedAt = now,
             });
-            TempData["Flash"] = "¡Review publicada!";
+            TempData["Flash"] = string.IsNullOrWhiteSpace(input.Body) ? "¡Puntaje guardado!" : "¡Review publicada!";
         }
         else
         {
             existing.Rating = input.Rating!.Value;
-            existing.Body = input.Body.Trim();
+            existing.Body = input.Body?.Trim() ?? "";
             existing.HasSpoilers = input.HasSpoilers;
             existing.UpdatedAt = now;
             TempData["Flash"] = "Review actualizada.";
@@ -158,7 +182,7 @@ public class TitlesController(
         if (Display.ParseSlug(tipo) is not { } type) return NotFound();
         var me = User.UserId()!;
 
-        var review = await db.Reviews
+        var review = await db.Reviews.IgnoreQueryFilters()
             .FirstOrDefaultAsync(r => r.UserId == me && r.EpisodeId == null && r.Title.TmdbType == type && r.Title.TmdbId == id, ct);
         if (review is not null)
         {

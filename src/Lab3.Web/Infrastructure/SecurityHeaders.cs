@@ -3,6 +3,7 @@ namespace Lab3.Web.Infrastructure;
 public static class RateLimits
 {
     public const string Auth = "auth";
+    public const string Social = "social";
 }
 
 /// <summary>Headers de seguridad y Content-Security-Policy (PLAN.md §8).</summary>

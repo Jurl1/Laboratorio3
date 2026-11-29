@@ -1,4 +1,4 @@
-﻿// Lab3 — JS mínimo con fetch (PLAN.md §7). Sin dependencias además de Bootstrap.
+// Lab3 — JS mínimo con fetch (PLAN.md §7). Sin dependencias además de Bootstrap.
 (() => {
   "use strict";
 
@@ -111,6 +111,179 @@
   document.addEventListener("submit", (e) => {
     const msg = e.target.dataset?.confirm;
     if (msg && !confirm(msg)) e.preventDefault();
+  });
+
+  // ---------- Puntuar con un click (estrellas) ----------
+  document.querySelectorAll("[data-quick-rating]").forEach((box) => {
+    const row = box.querySelector(".star-row");
+    const stars = [...box.querySelectorAll("button.star")];
+    const label = box.querySelector("[data-quick-rating-label]");
+    const clear = box.querySelector("[data-quick-rating-clear]");
+    const error = box.querySelector("[data-quick-rating-error]");
+    if (stars.length === 0) return; // sin login: son links al login
+    let current = Number(box.dataset.current) || null;
+
+    const paint = (value, cls) => stars.forEach((s) => s.classList.toggle(cls, Number(s.dataset.value) <= (value ?? 0)));
+    const show = () => {
+      paint(current, "on");
+      label.textContent = current ? `${current}/10` : "sin puntuar";
+      clear?.classList.toggle("d-none", !current);
+    };
+
+    stars.forEach((s) => {
+      s.addEventListener("mouseenter", () => paint(Number(s.dataset.value), "hover"));
+      s.addEventListener("focus", () => paint(Number(s.dataset.value), "hover"));
+    });
+    row.addEventListener("mouseleave", () => paint(0, "hover"));
+
+    async function save(value) {
+      row.classList.add("busy");
+      error.textContent = "";
+      try {
+        const body = {
+          tipo: box.dataset.tipo,
+          tmdbId: Number(box.dataset.tmdbId),
+          puntaje: value,
+          temporada: box.dataset.season ? Number(box.dataset.season) : null,
+          episodio: box.dataset.episode ? Number(box.dataset.episode) : null,
+        };
+        const res = await fetch("/api/puntaje", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "RequestVerificationToken": token, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (res.redirected) { window.location.href = res.url; return; }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { error.textContent = data.error ?? "No se pudo guardar."; return; }
+        current = data.puntaje;
+        show();
+        const avg = document.querySelector("[data-community-average]");
+        const count = document.querySelector("[data-community-count]");
+        if (avg) avg.textContent = data.promedio != null ? data.promedio.toFixed(1).replace(".", ",") : "—";
+        if (count) count.textContent = data.votos;
+        const word = document.querySelector("[data-community-word]");
+        if (word) word.textContent = data.votos === 1 ? "puntaje" : "puntajes";
+      } catch {
+        error.textContent = "No se pudo guardar. Probá de nuevo.";
+      } finally {
+        row.classList.remove("busy");
+      }
+    }
+
+    stars.forEach((s) => s.addEventListener("click", () => save(Number(s.dataset.value))));
+    clear?.addEventListener("click", () => save(null));
+  });
+
+  // ---------- Autocompletado del buscador (/api/sugerencias) ----------
+  // Se arma con la API del DOM y textContent (nunca innerHTML): los títulos vienen de TMDB.
+  document.querySelectorAll("input[data-suggest]").forEach((input) => {
+    const wrap = document.createElement("div");
+    wrap.className = "suggest-wrap";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const list = document.createElement("ul");
+    list.className = "suggest-list d-none";
+    list.setAttribute("role", "listbox");
+    list.id = `suggest-${Math.random().toString(36).slice(2)}`;
+    wrap.appendChild(list);
+    input.setAttribute("aria-controls", list.id);
+    input.setAttribute("aria-autocomplete", "list");
+
+    let timer = null;
+    let active = -1;
+    let lastQuery = "";
+    let controller = null;
+
+    const close = () => { list.classList.add("d-none"); list.replaceChildren(); active = -1; };
+    const links = () => [...list.querySelectorAll("a")];
+    const highlight = (i) => {
+      const items = links();
+      items.forEach((a, n) => a.classList.toggle("active", n === i));
+      active = i;
+      if (items[i]) items[i].scrollIntoView({ block: "nearest" });
+    };
+
+    function render(items, q) {
+      list.replaceChildren();
+      for (const it of items) {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.href = it.url;
+        a.setAttribute("role", "option");
+        if (it.img) {
+          const img = document.createElement("img");
+          img.src = it.img;
+          img.alt = "";
+          img.loading = "lazy";
+          a.appendChild(img);
+        } else {
+          const ph = document.createElement("span");
+          ph.className = "suggest-noimg";
+          a.appendChild(ph);
+        }
+        const text = document.createElement("span");
+        const label = document.createElement("span");
+        label.className = "d-block";
+        label.textContent = it.label;
+        const sub = document.createElement("span");
+        sub.className = "suggest-sub";
+        sub.textContent = it.sub;
+        text.append(label, sub);
+        a.appendChild(text);
+        li.appendChild(a);
+        list.appendChild(li);
+      }
+      const li = document.createElement("li");
+      const all = document.createElement("a");
+      all.className = "suggest-all";
+      all.href = `/buscar?q=${encodeURIComponent(q)}`;
+      all.textContent = `Ver todos los resultados para “${q}”`;
+      li.appendChild(all);
+      list.appendChild(li);
+      list.classList.remove("d-none");
+      active = -1;
+    }
+
+    async function fetchSuggestions(q) {
+      controller?.abort();
+      controller = new AbortController();
+      try {
+        const res = await fetch(`/api/sugerencias?q=${encodeURIComponent(q)}`, { signal: controller.signal });
+        if (!res.ok) return;
+        const items = await res.json();
+        if (input.value.trim() !== q) return; // el usuario siguió escribiendo
+        if (items.length === 0) { close(); return; }
+        render(items, q);
+      } catch { /* abortado o sin red: no pasa nada */ }
+    }
+
+    input.addEventListener("input", () => {
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (q.length < 2) { close(); lastQuery = ""; return; }
+      if (q === lastQuery) return;
+      timer = setTimeout(() => { lastQuery = q; fetchSuggestions(q); }, 250);
+    });
+
+    input.addEventListener("keydown", (e) => {
+      const items = links();
+      if (list.classList.contains("d-none") || items.length === 0) return;
+      if (e.key === "ArrowDown") { e.preventDefault(); highlight(Math.min(active + 1, items.length - 1)); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); highlight(Math.max(active - 1, 0)); }
+      else if (e.key === "Enter" && active >= 0) { e.preventDefault(); window.location.href = items[active].href; }
+      else if (e.key === "Escape") { close(); }
+    });
+
+    document.addEventListener("click", (e) => { if (!wrap.contains(e.target)) close(); });
+  });
+
+  // ---------- Selects que navegan (temporada, orden de episodios, parte) ----------
+  document.querySelectorAll("select[data-nav-select]").forEach((select) => {
+    select.addEventListener("change", () => {
+      // Solo URLs del propio sitio.
+      if (select.value.startsWith("/")) window.location.href = select.value;
+    });
   });
 
   // ---------- Links que abren una pestaña ("Ver todas las reviews") ----------

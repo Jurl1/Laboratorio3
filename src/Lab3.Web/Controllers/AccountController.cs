@@ -78,6 +78,11 @@ public class AccountController(
         {
             var result = await signIn.PasswordSignInAsync(user, model.Password, model.RememberMe, lockoutOnFailure: true);
             if (result.Succeeded) return LocalRedirectOrHome(model.ReturnUrl);
+            if (result.IsLockedOut && Suspension.IsSuspended(user))
+            {
+                ModelState.AddModelError(string.Empty, "Tu cuenta está suspendida por incumplir las normas del sitio.");
+                return View(model);
+            }
             if (result.IsLockedOut)
             {
                 ModelState.AddModelError(string.Empty, "Demasiados intentos fallidos. Probá de nuevo en 15 minutos.");
@@ -111,6 +116,7 @@ public class AccountController(
             Email = user.Email!,
             DisplayName = user.DisplayName,
             Bio = user.Bio,
+            AvatarUrl = user.AvatarUrl,
         });
     }
 
@@ -123,6 +129,7 @@ public class AccountController(
 
         model.UserName = user.UserName!;
         model.Email = user.Email!;
+        model.AvatarUrl = user.AvatarUrl;
         if (!ModelState.IsValid) return View(model);
 
         user.DisplayName = model.DisplayName.Trim();

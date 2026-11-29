@@ -7,7 +7,7 @@
     <div class="d-flex align-items-center gap-2 mb-2">
         <span class="my-review-score" title="Tu puntaje">@Model.Rating<small>/10</small></span>
         <div class="small">
-            <div class="fw-semibold">Tu review</div>
+            <div class="fw-semibold">@(Model.IsRatingOnly ? "Tu puntaje" : "Tu review")</div>
             <div class="text-body-secondary">
                 @Display.Date(Model.CreatedAt)@(edited ? " · editada" : "") · ♥ @Model.LikeCount
                 @if (Model.HasSpoilers)
@@ -17,9 +17,16 @@
             </div>
         </div>
     </div>
-    <p class="review-body my-review-body mb-2">@Model.Body</p>
+    @if (Model.IsRatingOnly)
+    {
+        <p class="small text-body-secondary mb-2">Puntuaste sin escribir. ¿Querés contar qué te pareció?</p>
+    }
+    else
+    {
+        <p class="review-body my-review-body mb-2">@Model.Body</p>
+    }
     <div class="small">
-        <a href="@Model.TargetUrl/review">Editar</a>
+        <a href="@Model.TargetUrl/review">@(Model.IsRatingOnly ? "Escribir una review" : "Editar")</a>
         <span class="text-body-secondary mx-1">·</span>
         <a href="#reviews" data-show-tab="#reviews">Ver todas las reviews</a>
     </div>

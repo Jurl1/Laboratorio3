@@ -1,0 +1,63 @@
+@model ReviewThreadViewModel
+@{
+    var r = Model.Review;
+    ViewData["Title"] = $"Review de {r.DisplayName} · {r.TitleName}";
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var here = $"/reviews/{r.Id}";
+}
+
+<nav aria-label="Ubicación" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="@r.TargetUrl">@r.TitleName@(r.EpisodeCode is { } code ? $" · {code}" : "")</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Review de @r.DisplayName</li>
+    </ol>
+</nav>
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <partial name="_ReviewCard" model="r" view-data='new ViewDataDictionary(ViewData) { ["ShowTitle"] = true, ["Thread"] = true }' />
+
+        <h2 class="h5 mt-4" id="comentarios">Comentarios <span class="badge text-bg-secondary">@Model.Comments.Count</span></h2>
+        @if (Model.Comments.Count == 0)
+        {
+            <p class="text-body-secondary small">Todavía no hay comentarios.</p>
+        }
+        <ol class="list-unstyled comments">
+            @foreach (var c in Model.Comments)
+            {
+                <li class="comment py-2" id="comentario-@c.Id">
+                    <div class="d-flex gap-2 align-items-baseline small">
+                        <a class="fw-semibold" href="/usuario/@c.UserName">@c.DisplayName</a>
+                        <span class="text-body-secondary">@@@c.UserName · @Display.Date(c.CreatedAt)</span>
+                        <span class="ms-auto d-flex gap-2">
+                            @if (c.IsMine || Model.IsAdmin)
+                            {
+                                <form method="post" action="/comentarios/@c.Id/borrar" data-confirm="¿Borrar este comentario?" asp-antiforgery="true">
+                                    <button type="submit" class="btn btn-link btn-sm p-0 link-danger">Borrar</button>
+                                </form>
+                            }
+                            @if (signedIn && !c.IsMine)
+                            {
+                                <a class="link-secondary" href="/reportar?tipo=comentario&id=@c.Id&volver=@Uri.EscapeDataString(here)">Reportar</a>
+                            }
+                        </span>
+                    </div>
+                    <p class="review-body mb-0">@c.Body</p>
+                </li>
+            }
+        </ol>
+
+        @if (signedIn)
+        {
+            <form method="post" action="/reviews/@r.Id/comentarios" class="mt-3" id="comentar" asp-antiforgery="true">
+                <label class="form-label small" for="Body">Tu comentario</label>
+                <textarea class="form-control" id="Body" name="Body" rows="3" maxlength="2000" required placeholder="Texto plano, sin HTML."></textarea>
+                <button type="submit" class="btn btn-warning btn-sm mt-2">Comentar</button>
+            </form>
+        }
+        else
+        {
+            <p class="small"><a href="/cuenta/login?returnUrl=@Uri.EscapeDataString(here)">Entrá</a> para comentar.</p>
+        }
+    </div>
+</div>

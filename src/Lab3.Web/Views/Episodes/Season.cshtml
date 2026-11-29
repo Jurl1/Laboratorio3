@@ -29,7 +29,7 @@
         <p class="text-body-secondary mb-2">
             <a class="link-body-emphasis" href="@seriesUrl">@series.Name</a>
             · @season.Episodes.Count @(season.Episodes.Count == 1 ? "episodio" : "episodios")
-            @if (season.AirDate is { } ad) { <span> · @ad.Year</span> }
+            @if (season.Years is { } years) { <span> · @years</span> }
         </p>
         @if (season.Overview is not null)
         {
@@ -38,81 +38,20 @@
     </div>
 </section>
 
-@if (series.SeasonList.Count > 1)
+<partial name="_SeasonNav" model="(series, (int?)season.Number, (string?)null, Model.Groups)" />
+
+@if (season.Episodes.Count > 20)
 {
-    <ul class="nav nav-pills flex-wrap gap-1 mb-4" aria-label="Temporadas">
-        @foreach (var s in series.SeasonList)
+    @* Buscar dentro de la temporada: por número (salta al episodio) o por nombre. *@
+    <form class="d-flex gap-2 mb-3 episode-search" role="search" method="get" action="@Display.SeasonUrl(series.TmdbId, season.Number)">
+        <input class="form-control" type="search" name="q" value="@Model.List.Query" maxlength="100"
+               placeholder="Número o nombre del episodio" aria-label="Buscar episodio" />
+        <button class="btn btn-outline-warning" type="submit">Buscar</button>
+        @if (Model.List.Query.Length > 0)
         {
-            <li class="nav-item">
-                <a class="nav-link py-1 px-3 @(s.Number == season.Number ? "active" : "")"
-                   href="@Display.SeasonUrl(series.TmdbId, s.Number)"
-                   aria-current="@(s.Number == season.Number ? "page" : null)">
-                    @(s.Number == 0 ? "Especiales" : $"T{s.Number}")
-                </a>
-            </li>
+            <a class="btn btn-link" href="@Display.SeasonUrl(series.TmdbId, season.Number)">Limpiar</a>
         }
-    </ul>
+    </form>
 }
 
-<ol class="list-unstyled episode-list">
-    @foreach (var row in Model.Episodes)
-    {
-        var e = row.Episode;
-        var url = Display.EpisodeUrl(series.TmdbId, e.Season, e.Number);
-        <li class="mb-3">
-            <a class="episode-row card text-decoration-none" href="@url">
-                <div class="row g-0">
-                    <div class="col-12 col-sm-4 col-lg-3 position-relative">
-                        <div class="episode-still ratio ratio-16x9 rounded-start overflow-hidden">
-                            @if (Display.Image(e.StillPath, "w300") is { } still)
-                            {
-                                <img src="@still" alt="" loading="lazy" />
-                            }
-                            else
-                            {
-                                <div class="poster-placeholder">@Display.EpisodeCode(e.Season, e.Number)</div>
-                            }
-                        </div>
-                        @* Fuera del .ratio: Bootstrap estira a todos sus hijos directos. *@
-                        @if (row.MyRating is { } mine)
-                        {
-                            <span class="badge my-rating-badge" title="Tu puntaje: @mine/10" data-my-rating="@mine">
-                                <span class="visually-hidden">Tu puntaje: </span>@mine
-                            </span>
-                        }
-                    </div>
-                    <div class="col">
-                        <div class="card-body py-2 py-sm-3">
-                            <div class="d-flex flex-wrap align-items-baseline gap-2">
-                                <span class="text-body-secondary small fw-semibold">@Display.EpisodeCode(e.Season, e.Number)</span>
-                                <h2 class="h6 mb-0 text-body fw-semibold">@e.Name</h2>
-                            </div>
-                            <div class="small text-body-secondary mb-1">
-                                @if (e.AirDate is { } d)
-                                {
-                                    <span>@Display.LongDate(d)</span>
-                                }
-                                @if (e.RuntimeMinutes is { } rt) { <span> · @rt min</span> }
-                                @if (!row.IsReleased) { <span class="badge text-bg-info ms-1">Próximamente</span> }
-                            </div>
-                            <div class="d-flex flex-wrap gap-3 small mb-1">
-                                @if (e.VoteAverage > 0)
-                                {
-                                    <span title="Puntaje en TMDB">★ <strong>@e.VoteAverage.ToString("0.0")</strong> <span class="text-body-secondary">TMDB</span></span>
-                                }
-                                <span title="Puntaje de la comunidad Lab3">
-                                    <strong class="text-warning">@(row.CommunityAverage?.ToString("0.0") ?? "—")</strong>
-                                    <span class="text-body-secondary">Lab3 · @row.CommunityCount @(row.CommunityCount == 1 ? "review" : "reviews")</span>
-                                </span>
-                            </div>
-                            @if (e.Overview is not null)
-                            {
-                                <p class="small text-body-secondary mb-0 episode-overview">@e.Overview</p>
-                            }
-                        </div>
-                    </div>
-                </div>
-            </a>
-        </li>
-    }
-</ol>
+<partial name="_EpisodeList" model="Model.List" />

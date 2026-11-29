@@ -1,0 +1,63 @@
+@model AdminUsersViewModel
+@{
+    ViewData["Title"] = "Usuarios";
+}
+
+<h1 class="h3 mb-3">Usuarios</h1>
+<partial name="_AdminNav" />
+
+<form class="d-flex gap-2 mb-3 admin-search" method="get" action="/admin/usuarios" role="search">
+    <input class="form-control" type="search" name="q" value="@Model.Query" placeholder="Usuario, nombre o mail" aria-label="Buscar usuario" />
+    <button class="btn btn-outline-warning" type="submit">Buscar</button>
+</form>
+
+<div class="table-responsive">
+    <table class="table table-sm align-middle">
+        <thead>
+            <tr class="small text-body-secondary">
+                <th>Usuario</th>
+                <th>Mail</th>
+                <th>Alta</th>
+                <th class="text-end">Puntajes</th>
+                <th class="text-end">Sanciones</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var u in Model.Items)
+            {
+                var suspended = u.LockoutEnd is { } end && end >= Suspension.Threshold;
+                var admin = Model.AdminIds.Contains(u.Id);
+                <tr>
+                    <td>
+                        <a href="/usuario/@u.UserName">@u.UserName</a>
+                        <div class="small text-body-secondary">@u.DisplayName</div>
+                        @if (admin) { <span class="badge text-bg-warning">Admin</span> }
+                        @if (suspended) { <span class="badge text-bg-danger">Suspendido</span> }
+                    </td>
+                    <td class="small">@u.Email</td>
+                    <td class="small text-nowrap">@Display.Date(u.CreatedAt)</td>
+                    <td class="text-end">@u.Reviews</td>
+                    <td class="text-end">@u.Sanctions</td>
+                    <td class="text-end">
+                        @if (!admin)
+                        {
+                            @if (suspended)
+                            {
+                                <form method="post" action="/admin/usuarios/@u.Id/reactivar" class="d-inline" asp-antiforgery="true">
+                                    <button type="submit" class="btn btn-sm btn-outline-success">Reactivar</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form method="post" action="/admin/usuarios/@u.Id/suspender" class="d-inline" data-confirm="¿Suspender a @u.UserName? Se cierran sus sesiones y no puede volver a entrar." asp-antiforgery="true">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Suspender</button>
+                                </form>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

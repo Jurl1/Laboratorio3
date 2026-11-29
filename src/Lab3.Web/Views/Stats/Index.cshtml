@@ -1,0 +1,92 @@
+@model StatsViewModel
+@{
+    ViewData["Title"] = $"Estadísticas de {Model.DisplayName}";
+    var genreMax = Math.Max(1, Model.Genres.Select(g => g.Count).DefaultIfEmpty(0).Max());
+    var decadeMax = Math.Max(1, Model.Decades.Select(g => g.Count).DefaultIfEmpty(0).Max());
+    string Pct(int n, int max) => $"w-pct-{(int)Math.Round(n * 100.0 / max / 5) * 5}";
+    var cards = new (string Label, string Value)[]
+    {
+        ("Películas vistas", Model.Movies.ToString("N0")),
+        ("Series vistas", Model.Series.ToString("N0")),
+        ("Anime visto", Model.Anime.ToString("N0")),
+        ("Horas de películas", Model.MovieHours.ToString("N0")),
+        ("Puntajes", Model.Summary.Count.ToString("N0")),
+        ("Reviews escritas", Model.WithText.ToString("N0")),
+        ("Episodios puntuados", Model.EpisodeRatings.ToString("N0")),
+        ("Puntaje promedio", Model.Summary.Average?.ToString("0.0") ?? "—"),
+    };
+}
+
+<nav aria-label="Ubicación" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="/usuario/@Model.UserName">@Model.DisplayName</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Estadísticas</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-4">Estadísticas de @Model.DisplayName</h1>
+
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-5">
+    @foreach (var (label, value) in cards)
+    {
+        <div class="col">
+            <div class="card h-100"><div class="card-body">
+                <div class="fs-3 fw-bold text-warning">@value</div>
+                <div class="small text-body-secondary">@label</div>
+            </div></div>
+        </div>
+    }
+</div>
+
+<div class="row g-4 mb-5">
+    <div class="col-lg-4">
+        <partial name="_RatingDistribution" model="Model.Summary" />
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100"><div class="card-body">
+            <h2 class="h6 mb-3">Géneros más vistos</h2>
+            @if (Model.Genres.Count == 0) { <p class="small text-body-secondary mb-0">Sin datos todavía.</p> }
+            <ol class="list-unstyled small rating-bars mb-0">
+                @foreach (var g in Model.Genres)
+                {
+                    <li class="d-flex align-items-center gap-2">
+                        <span class="stat-label text-truncate">@g.Label</span>
+                        <span class="rating-bar flex-grow-1"><span class="rating-bar-fill @Pct(g.Count, genreMax)"></span></span>
+                        <span class="rating-bar-count text-body-secondary">@g.Count</span>
+                    </li>
+                }
+            </ol>
+        </div></div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100"><div class="card-body">
+            <h2 class="h6 mb-3">Por década</h2>
+            @if (Model.Decades.Count == 0) { <p class="small text-body-secondary mb-0">Sin datos todavía.</p> }
+            <ol class="list-unstyled small rating-bars mb-0">
+                @foreach (var d in Model.Decades)
+                {
+                    <li class="d-flex align-items-center gap-2">
+                        <span class="stat-label">@d.Label</span>
+                        <span class="rating-bar flex-grow-1"><span class="rating-bar-fill @Pct(d.Count, decadeMax)"></span></span>
+                        <span class="rating-bar-count text-body-secondary">@d.Count</span>
+                    </li>
+                }
+            </ol>
+        </div></div>
+    </div>
+</div>
+
+<section class="mb-4">
+    <h2 class="h4 section-title">Tu @Model.Year en Lab3</h2>
+    <p class="text-body-secondary">
+        @Model.RatingsThisYear @(Model.RatingsThisYear == 1 ? "puntaje" : "puntajes") y @Model.DiaryThisYear @(Model.DiaryThisYear == 1 ? "entrada" : "entradas") en el diario este año.
+    </p>
+    @if (Model.TopThisYear.Count > 0)
+    {
+        <h3 class="h6">Lo mejor puntuado del año</h3>
+        @foreach (var r in Model.TopThisYear)
+        {
+            <partial name="_ReviewCard" model="r" view-data='new ViewDataDictionary(ViewData) { ["ShowTitle"] = true }' />
+        }
+    }
+</section>

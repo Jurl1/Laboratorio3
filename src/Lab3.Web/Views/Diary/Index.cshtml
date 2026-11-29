@@ -1,0 +1,55 @@
+@model List<DiaryEntry>
+@{
+    ViewData["Title"] = "Mi diario";
+    var months = Model.GroupBy(e => new { e.WatchedOn.Year, e.WatchedOn.Month });
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0">Mi diario</h1>
+    <a class="small" href="/proximamente">Lo que se viene →</a>
+</div>
+<p class="text-body-secondary small">Lo que viste, por fecha. Se anota desde la página de cada título con “Lo vi”.</p>
+
+@if (Model.Count == 0)
+{
+    <p class="text-body-secondary">Todavía no anotaste nada.</p>
+}
+
+@foreach (var month in months)
+{
+    var name = new DateOnly(month.Key.Year, month.Key.Month, 1).ToString("MMMM yyyy");
+    <h2 class="h5 section-title mt-4">@(char.ToUpper(name[0]) + name[1..]) <span class="text-body-secondary fs-6">· @month.Count()</span></h2>
+    <ul class="list-unstyled">
+        @foreach (var e in month)
+        {
+            var url = Display.TitleUrl(e.Type, e.TmdbId);
+            <li class="d-flex align-items-center gap-3 py-2 diary-row">
+                <span class="diary-day text-center">
+                    <span class="d-block fs-4 fw-bold lh-1">@e.WatchedOn.Day</span>
+                    <span class="small text-body-secondary">@e.WatchedOn.ToString("ddd")</span>
+                </span>
+                <a href="@url" class="flex-shrink-0">
+                    @if (Display.Image(e.PosterPath, "w92") is { } p)
+                    {
+                        <img src="@p" alt="" class="rounded mini-poster" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="rounded mini-poster poster-placeholder small">@e.Name</span>
+                    }
+                </a>
+                <div class="flex-grow-1 min-w-0">
+                    <a class="fw-semibold link-body-emphasis" href="@url">@e.Name</a>
+                    @if (e.Year is { } y) { <span class="text-body-secondary small">(@y)</span> }
+                    <div class="small">
+                        @if (e.MyRating is { } r) { <span class="badge text-bg-warning">@r/10</span> }
+                        @if (e.IsRewatch) { <span class="badge text-bg-secondary">↻ La volví a ver</span> }
+                    </div>
+                </div>
+                <form method="post" action="/diario/@e.Id/borrar" data-confirm="¿Borrar esta entrada del diario?" asp-antiforgery="true">
+                    <button type="submit" class="btn btn-sm btn-link link-secondary" aria-label="Borrar entrada">✕</button>
+                </form>
+            </li>
+        }
+    </ul>
+}

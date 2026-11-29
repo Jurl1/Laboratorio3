@@ -2,6 +2,8 @@
 @{
     // ViewData["ShowTitle"]: en el home y el perfil se muestra a qué título corresponde.
     var showTitle = ViewData["ShowTitle"] as bool? ?? false;
+    // En la página de la review (con sus comentarios) no hace falta el link "comentarios".
+    var inThread = ViewData["Thread"] as bool? ?? false;
     var signedIn = User.Identity?.IsAuthenticated == true;
     var edited = Model.UpdatedAt > Model.CreatedAt.AddMinutes(1);
 }
@@ -33,11 +35,16 @@
                         }
                         <span class="text-body-secondary">·</span>
                     }
+                    <partial name="_Avatar" model='(Model.AuthorAvatar, Model.DisplayName, "xs")' />
                     <a class="link-body-emphasis" href="/usuario/@Model.UserName">@Model.DisplayName</a>
                     <span class="text-body-secondary small">@@@Model.UserName · @Display.Date(Model.CreatedAt)@(edited ? " · editada" : "")</span>
                 </div>
 
-                @if (Model.HasSpoilers)
+                @if (Model.IsRatingOnly)
+                {
+                    <p class="small text-body-secondary mb-0">Puntuó sin escribir review.</p>
+                }
+                else if (Model.HasSpoilers)
                 {
                     <div class="spoiler" data-spoiler>
                         <button type="button" class="btn btn-sm btn-outline-danger mb-2" data-spoiler-toggle>
@@ -51,13 +58,13 @@
                     <p class="review-body mb-0">@Model.Body</p>
                 }
 
-                <div class="mt-2 d-flex align-items-center gap-2">
+                <div class="mt-2 d-flex flex-wrap align-items-center gap-2">
                     @if (Model.IsMine)
                     {
                         <span class="text-body-secondary small">♥ <span>@Model.LikeCount</span></span>
                         <a class="btn btn-sm btn-link px-1" href="@Model.TargetUrl/review">Editar</a>
                         <form method="post" action="@Model.TargetUrl/review/borrar"
-                              data-confirm="¿Borrar tu review? No se puede deshacer." class="d-inline">
+                              data-confirm="¿Borrar tu review? No se puede deshacer." class="d-inline" asp-antiforgery="true">
                             <button type="submit" class="btn btn-sm btn-link link-danger px-1">Borrar</button>
                         </form>
                     }
@@ -71,7 +78,19 @@
                     else
                     {
                         <a class="btn btn-sm btn-outline-secondary" href="/cuenta/login?returnUrl=@Uri.EscapeDataString(Model.TargetUrl)"
-                           title="Entrá para dar like">♥ @Model.LikeCount</a>
+                           title="Entrá para marcarla como útil">♥ @Model.LikeCount</a>
+                    }
+                    @if (!inThread && !Model.IsRatingOnly)
+                    {
+                        <a class="small" href="/reviews/@Model.Id#comentarios">💬 @(Model.CommentCount == 0 ? "Comentar" : Model.CommentCount == 1 ? "1 comentario" : $"{Model.CommentCount} comentarios")</a>
+                    }
+                    @if (signedIn && !Model.IsMine)
+                    {
+                        <a class="small link-secondary ms-auto" href="/reportar?tipo=review&id=@Model.Id&volver=@Uri.EscapeDataString(Model.TargetUrl)" title="Denunciar esta review">Reportar</a>
+                    }
+                    @if (Model.LikeCount > 0)
+                    {
+                        <span class="small text-body-secondary">A @Model.LikeCount @(Model.LikeCount == 1 ? "persona le resultó útil" : "personas les resultó útil")</span>
                     }
                 </div>
             </div>

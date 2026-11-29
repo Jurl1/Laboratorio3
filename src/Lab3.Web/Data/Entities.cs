@@ -40,6 +40,8 @@ public class Title
     public string? BackdropPath { get; set; }
     public string GenresJson { get; set; } = "[]";
     public string? TrailerYoutubeKey { get; set; }
+    /// <summary>Duración (películas) o duración de episodio (series), para las estadísticas.</summary>
+    public int? RuntimeMinutes { get; set; }
     public DateTime LastSyncedAt { get; set; }
 
     public List<Review> Reviews { get; set; } = [];
@@ -75,7 +77,11 @@ public class Review
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>Oculta por moderación: no aparece en ningún listado (filtro global en AppDbContext).</summary>
+    public bool IsHidden { get; set; }
+
     public List<ReviewLike> Likes { get; set; } = [];
+    public List<ReviewComment> Comments { get; set; } = [];
 }
 
 /// <summary>
@@ -90,6 +96,8 @@ public class Episode
     public int SeasonNumber { get; set; }
     public int EpisodeNumber { get; set; }
     public string Name { get; set; } = "";
+    /// <summary>Nombre en el idioma original de la serie (subtítulo).</summary>
+    public string? OriginalName { get; set; }
     public DateOnly? AirDate { get; set; }
     public string? StillPath { get; set; }
     public DateTime LastSyncedAt { get; set; }
@@ -129,4 +137,168 @@ public class ApiCacheEntry
     public string Key { get; set; } = "";
     public string Payload { get; set; } = "";
     public DateTime ExpiresAt { get; set; }
+}
+
+// ---------- Moderación (PLAN-2 fase 17) ----------
+
+public enum ReportTarget
+{
+    Review = 0,
+    Comment = 1,
+    List = 2,
+}
+
+public enum ReportReason
+{
+    SpoilerSinMarcar = 0,
+    Ofensivo = 1,
+    Spam = 2,
+    Otro = 3,
+}
+
+/// <summary>Denuncia de un usuario sobre una review, comentario o lista.</summary>
+public class Report
+{
+    public int Id { get; set; }
+    public string ReporterId { get; set; } = "";
+    public ApplicationUser Reporter { get; set; } = null!;
+    public ReportTarget TargetType { get; set; }
+    public int TargetId { get; set; }
+    public ReportReason Reason { get; set; }
+    public string? Details { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? ResolvedAt { get; set; }
+    public string? ResolvedById { get; set; }
+    public string? Resolution { get; set; }
+}
+
+/// <summary>Registro de cada acción de un admin.</summary>
+public class ModerationLog
+{
+    public int Id { get; set; }
+    public string AdminId { get; set; } = "";
+    public ApplicationUser Admin { get; set; } = null!;
+    public string Action { get; set; } = "";
+    public string TargetType { get; set; } = "";
+    public string TargetId { get; set; } = "";
+    public string? Details { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// ---------- Listas propias y diario (PLAN-2 fase 14) ----------
+
+/// <summary>Lista personalizada (como las listas de IMDb): pública o privada, ordenable.</summary>
+public class UserList
+{
+    public int Id { get; set; }
+    public string UserId { get; set; } = "";
+    public ApplicationUser User { get; set; } = null!;
+    public string Name { get; set; } = "";
+    public string? Description { get; set; }
+    public bool IsPublic { get; set; } = true;
+    /// <summary>Oculta por moderación.</summary>
+    public bool IsHidden { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
+    public List<UserListItem> Items { get; set; } = [];
+}
+
+public class UserListItem
+{
+    public int ListId { get; set; }
+    public UserList List { get; set; } = null!;
+    public int TitleId { get; set; }
+    public Title Title { get; set; } = null!;
+    public int Position { get; set; }
+    public string? Note { get; set; }
+    public DateTime AddedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Diario: cada vez que alguien vio un título, con fecha.</summary>
+public class WatchLog
+{
+    public int Id { get; set; }
+    public string UserId { get; set; } = "";
+    public ApplicationUser User { get; set; } = null!;
+    public int TitleId { get; set; }
+    public Title Title { get; set; } = null!;
+    public DateOnly WatchedOn { get; set; }
+    public bool IsRewatch { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// ---------- Social (PLAN-2 fase 15) ----------
+
+public class UserFollow
+{
+    public string FollowerId { get; set; } = "";
+    public ApplicationUser Follower { get; set; } = null!;
+    public string FollowedId { get; set; } = "";
+    public ApplicationUser Followed { get; set; } = null!;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class ReviewComment
+{
+    public int Id { get; set; }
+    public int ReviewId { get; set; }
+    public Review Review { get; set; } = null!;
+    public string UserId { get; set; } = "";
+    public ApplicationUser User { get; set; } = null!;
+    public string Body { get; set; } = "";
+    /// <summary>Oculto por moderación.</summary>
+    public bool IsHidden { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public enum NotificationType
+{
+    Follow = 0,
+    Like = 1,
+    Comment = 2,
+}
+
+/// <summary>Notificación en el sitio (la campanita): te siguieron, les gustó o comentaron tu review.</summary>
+public class Notification
+{
+    public int Id { get; set; }
+    /// <summary>Quien la recibe.</summary>
+    public string UserId { get; set; } = "";
+    public ApplicationUser User { get; set; } = null!;
+    /// <summary>Quien la causó.</summary>
+    public string ActorId { get; set; } = "";
+    public ApplicationUser Actor { get; set; } = null!;
+    public NotificationType Type { get; set; }
+    public int? ReviewId { get; set; }
+    public Review? Review { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? ReadAt { get; set; }
+}
+
+// ---------- Importar de IMDb (PLAN-2 fase 16) ----------
+
+public enum ImportStatus
+{
+    Pendiente = 0,
+    Procesando = 1,
+    Terminado = 2,
+    Error = 3,
+}
+
+public class ImportJob
+{
+    public int Id { get; set; }
+    public string UserId { get; set; } = "";
+    public ApplicationUser User { get; set; } = null!;
+    public ImportStatus Status { get; set; }
+    public int Total { get; set; }
+    public int Processed { get; set; }
+    public int Imported { get; set; }
+    public int Skipped { get; set; }
+    public string? Error { get; set; }
+    /// <summary>Contenido del CSV (se borra al terminar).</summary>
+    public string? Csv { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? FinishedAt { get; set; }
 }

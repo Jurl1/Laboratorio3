@@ -1,0 +1,41 @@
+@model EpisodeGroupViewModel
+@{
+    var series = Model.Series;
+    var group = Model.Group;
+    ViewData["Title"] = $"{series.Name} · {group.Name}";
+    var seriesUrl = Display.TitleUrl(TmdbType.Tv, series.TmdbId);
+    string PartUrl(int i) => $"/titulo/serie/{series.TmdbId}/grupo/{group.Id}?parte={i + 1}";
+}
+
+<nav aria-label="Ubicación" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="@seriesUrl">@series.Name</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@group.Name</li>
+    </ol>
+</nav>
+
+<h1 class="h2 fw-bold mb-1">@group.Name</h1>
+<p class="text-body-secondary mb-3">
+    <a class="link-body-emphasis" href="@seriesUrl">@series.Name</a>
+    · orden alternativo de TMDB · @group.Parts.Count @(group.Parts.Count == 1 ? "parte" : "partes")
+</p>
+@if (group.Description is not null)
+{
+    <p class="season-overview">@group.Description</p>
+}
+
+<partial name="_SeasonNav" model="(series, (int?)null, (string?)group.Id, Model.Groups)" />
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <label class="small text-body-secondary" for="part-select">Parte</label>
+    <select id="part-select" class="form-select w-auto" data-nav-select>
+        @for (var i = 0; i < group.Parts.Count; i++)
+        {
+            var p = group.Parts[i];
+            <option value="@PartUrl(i)" selected="@(i == Model.PartIndex)">@p.Name (@p.Episodes.Count)</option>
+        }
+    </select>
+</div>
+
+<h2 class="h4 section-title">@Model.Part.Name</h2>
+<partial name="_EpisodeList" model="Model.List" />

@@ -1,0 +1,23 @@
+@model CreditPerson
+<li>
+    <a class="d-flex align-items-center gap-3 py-2 text-decoration-none credit-row" href="/persona/@Model.Id">
+        @if (Display.Image(Model.ProfilePath, "w92") is { } photo)
+        {
+            <img src="@photo" alt="" class="rounded credit-photo" loading="lazy" />
+        }
+        else
+        {
+            <span class="rounded credit-photo poster-placeholder small">@Display.Initials(Model.Name)</span>
+        }
+        <span class="min-w-0">
+            <span class="d-block fw-semibold text-body">@Model.Name</span>
+            <span class="d-block small text-body-secondary">
+                @Model.Role
+                @if (Model.EpisodeCount is > 0)
+                {
+                    <span>· @Model.EpisodeCount @(Model.EpisodeCount == 1 ? "episodio" : "episodios")</span>
+                }
+            </span>
+        </span>
+    </a>
+</li>

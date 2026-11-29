@@ -1,0 +1,54 @@
+@model ReportFormViewModel
+@{
+    ViewData["Title"] = "Denunciar contenido";
+    var reasons = new (ReportReason Value, string Label)[]
+    {
+        (ReportReason.SpoilerSinMarcar, "Tiene spoilers sin marcar"),
+        (ReportReason.Ofensivo, "Es ofensivo o agresivo"),
+        (ReportReason.Spam, "Es spam o publicidad"),
+        (ReportReason.Otro, "Otro motivo"),
+    };
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <h1 class="h3 mb-3">Denunciar contenido</h1>
+        @if (Model.Target is { } t)
+        {
+            <div class="card mb-4">
+                <div class="card-body small">
+                    <div class="text-body-secondary mb-1">@t.Context · de <a href="/usuario/@t.AuthorUserName">@@@t.AuthorUserName</a></div>
+                    <p class="review-body mb-0 report-preview">@t.Text</p>
+                </div>
+            </div>
+        }
+
+        <form method="post" action="/reportar" novalidate asp-antiforgery="true">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <input type="hidden" asp-for="Tipo" />
+            <input type="hidden" asp-for="Id" />
+            <input type="hidden" asp-for="ReturnUrl" />
+
+            <fieldset class="mb-3">
+                <legend class="form-label fs-6">Motivo</legend>
+                @foreach (var (value, label) in reasons)
+                {
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="Reason" id="reason-@value" value="@value" checked="@(Model.Reason == value)" />
+                        <label class="form-check-label" for="reason-@value">@label</label>
+                    </div>
+                }
+                <span asp-validation-for="Reason" class="text-danger small"></span>
+            </fieldset>
+
+            <div class="mb-4">
+                <label asp-for="Details" class="form-label"></label>
+                <textarea asp-for="Details" class="form-control" rows="3" maxlength="500"></textarea>
+                <span asp-validation-for="Details" class="text-danger small"></span>
+            </div>
+
+            <button type="submit" class="btn btn-danger">Enviar denuncia</button>
+            <a class="btn btn-link" href="@Model.ReturnUrl">Cancelar</a>
+        </form>
+    </div>
+</div>

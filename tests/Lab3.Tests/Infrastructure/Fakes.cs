@@ -35,7 +35,7 @@ public sealed class FakeTmdb : ITmdbClient
                 new() { Key = "trailerES", Site = "YouTube", Type = "Trailer", Official = false, Language = "es" },
             ],
         },
-        Credits = new() { Cast = [new() { Name = "Keanu Reeves", Character = "Neo", Order = 0 }] },
+        Credits = new() { Cast = [new() { Id = 6384, Name = "Keanu Reeves", Character = "Neo", Order = 0 }] },
         WatchProviders = new()
         {
             Results = new()
@@ -49,6 +49,14 @@ public sealed class FakeTmdb : ITmdbClient
         },
         ExternalIds = new() { ImdbId = "tt0133093" },
         Keywords = new() { Keywords = [new() { Id = 1, Name = "hacker" }] },
+        Status = "Released",
+        Budget = 63_000_000,
+        Revenue = 463_517_383,
+        ProductionCompanies = [new() { Name = "Warner Bros. Pictures" }],
+        ProductionCountries = [new() { Iso = "US", Name = "United States of America" }],
+        SpokenLanguages = [new() { Iso = "en", EnglishName = "English", Name = "English" }],
+        BelongsToCollection = new() { Id = 2344, Name = "Matrix: Colección" },
+        ReleaseDates = new() { Results = [new() { Iso = "AR", ReleaseDates = [new() { Certification = "13", Type = 3 }] }] },
         Recommendations = new() { Results = [new() { Id = 604, MediaType = "movie", Title = "Matrix Reloaded", ReleaseDate = "2003-05-15", PosterPath = "/reloaded.jpg" }] },
         Similar = new() { Results = [new() { Id = 9999, Title = "Black Cougar", ReleaseDate = "2002-01-01", PosterPath = "/bc.jpg" }] },
     };
@@ -145,6 +153,7 @@ public sealed class FakeTmdb : ITmdbClient
             (TmdbType.Movie, 603) => Matrix(),
             (TmdbType.Tv, 1429) => AttackOnTitan(),
             (TmdbType.Tv, 1396) => BreakingBad(),
+            (TmdbType.Tv, MarukoId) => Maruko(),
             (TmdbType.Movie, 1000) => new TmdbItem { Id = 1000, Title = "Película del futuro", ReleaseDate = "2099-12-31" },
             (TmdbType.Movie, 1001) => new TmdbItem { Id = 1001, Title = "Proyecto sin fecha", ReleaseDate = "" },
             _ => null,
@@ -152,16 +161,228 @@ public sealed class FakeTmdb : ITmdbClient
         return Task.FromResult(item);
     }
 
-    public Task<TmdbSeason?> GetSeasonAsync(int tvId, int season, CancellationToken ct = default)
+    /// <summary>Pedidos de temporada por idioma ("default" = el configurado), para verificar que no se pide de más.</summary>
+    public List<string> SeasonLanguages { get; } = [];
+
+    public const int MarukoId = 57775;
+
+    /// <summary>Anime largo al estilo de Chibi Maruko-chan: japonés, sin imágenes y con nombres genéricos en español.</summary>
+    public static TmdbItem Maruko() => new()
+    {
+        Id = MarukoId,
+        MediaType = "tv",
+        Name = "Chibi Maruko-chan",
+        OriginalName = "ちびまる子ちゃん",
+        FirstAirDate = "1990-01-07",
+        GenreIds = [16, 35],
+        Genres = [new() { Id = 16, Name = "Animación" }],
+        OriginCountry = ["JP"],
+        OriginalLanguage = "ja",
+        BackdropPath = "/maruko-bg.jpg",
+        PosterPath = "/maruko.jpg",
+        NumberOfSeasons = 2,
+        Seasons =
+        [
+            new() { SeasonNumber = 1, Name = "Temporada 1", EpisodeCount = 3, AirDate = "1990-01-07" },
+            new() { SeasonNumber = 99, Name = "Temporada 99", EpisodeCount = 120, AirDate = "1995-01-08" },
+        ],
+        NextEpisodeToAir = new() { SeasonNumber = 99, EpisodeNumber = 121, Name = "Episodio 121", AirDate = "2099-01-04" },
+    };
+
+    /// <summary>Temporada 99: 120 episodios, de 1995 a 2026. En español los nombres son genéricos.</summary>
+    private static TmdbSeason MarukoSeason99(string language)
+    {
+        var episodes = Enumerable.Range(1, 120).Select(n => new TmdbEpisode
+        {
+            SeasonNumber = 99,
+            EpisodeNumber = n,
+            AirDate = $"{1995 + (n - 1) * 31 / 119:0000}-01-08",
+            Name = language switch
+            {
+                "en-US" => $"Maruko Goes to the Beach {n}",
+                "ja-JP" => $"まる子、海へ行く {n}",
+                _ => $"Episodio {n}",
+            },
+            Overview = language == "en-US" ? $"Maruko and her family, part {n}." : "",
+            StillPath = null,
+        }).ToList();
+        // Un episodio sí tiene título en español.
+        if (language is not ("en-US" or "ja-JP")) episodes[0].Name = "Maruko va a la playa";
+        return new TmdbSeason { SeasonNumber = 99, Name = "Temporada 99", AirDate = "1995-01-08", Episodes = episodes };
+    }
+
+    public Task<TmdbSeason?> GetSeasonAsync(int tvId, int season, string? language = null, CancellationToken ct = default)
     {
         Check();
+        SeasonLanguages.Add(language ?? "default");
         TmdbSeason? s = (tvId, season) switch
         {
+            (1396, 1) when language == "en-US" => BreakingBadSeason1English(),
             (1396, 1) => BreakingBadSeason1(),
             (1396, 2) => new TmdbSeason { SeasonNumber = 2, Name = "Temporada 2", Episodes = [new() { SeasonNumber = 2, EpisodeNumber = 1, Name = "Siete treinta y siete", AirDate = "2009-03-08" }] },
+            (MarukoId, 99) => MarukoSeason99(language ?? "es-MX"),
             _ => null,
         };
         return Task.FromResult(s);
+    }
+
+    private static TmdbSeason BreakingBadSeason1English()
+    {
+        var s = BreakingBadSeason1();
+        s.Episodes[0].Name = "Pilot";
+        s.Episodes[1].Name = "Cat's in the Bag...";
+        s.Episodes[2].Name = "Future Episode";
+        return s;
+    }
+
+    public Task<TmdbEpisode?> GetEpisodeAsync(int tvId, int season, int episode, CancellationToken ct = default)
+    {
+        Check();
+        TmdbEpisode? e = (tvId, season, episode) == (1396, 1, 1)
+            ? new TmdbEpisode
+            {
+                SeasonNumber = 1,
+                EpisodeNumber = 1,
+                Name = "Piloto",
+                Crew = [new() { Name = "Vince Gilligan", Job = "Director" }, new() { Name = "Vince Gilligan", Job = "Writer" }, new() { Name = "Michael Slovis", Job = "Director of Photography" }],
+                GuestStars = [new() { Name = "Max Arciniega", Character = "Krazy-8", Order = 0 }],
+            }
+            : null;
+        return Task.FromResult(e);
+    }
+
+    public Task<TmdbEpisodeGroupList> GetEpisodeGroupsAsync(int tvId, CancellationToken ct = default)
+    {
+        Check();
+        var list = new TmdbEpisodeGroupList();
+        if (tvId == MarukoId)
+            list.Results.Add(new() { Id = "5b11ba820e0a265abe00a0ab", Name = "Por año", Type = 1, GroupCount = 2, EpisodeCount = 4 });
+        return Task.FromResult(list);
+    }
+
+    public Task<TmdbEpisodeGroup?> GetEpisodeGroupAsync(string groupId, string? language = null, CancellationToken ct = default)
+    {
+        Check();
+        if (groupId != "5b11ba820e0a265abe00a0ab") return Task.FromResult<TmdbEpisodeGroup?>(null);
+        var season = MarukoSeason99(language ?? "es-MX").Episodes;
+        return Task.FromResult<TmdbEpisodeGroup?>(new TmdbEpisodeGroup
+        {
+            Id = groupId,
+            Name = "Por año",
+            Groups =
+            [
+                new() { Name = "1995", Order = 0, Episodes = season.Take(2).ToList() },
+                new() { Name = "1996", Order = 1, Episodes = season.Skip(2).Take(2).ToList() },
+            ],
+        });
+    }
+
+    /// <summary>Pedidos de listas/discover recibidos: (path, parámetros).</summary>
+    public List<(string Path, Dictionary<string, string> Query)> ListCalls { get; } = [];
+
+    public Task<TmdbPage> GetListAsync(string path, IReadOnlyDictionary<string, string> query, CancellationToken ct = default)
+    {
+        Check();
+        ListCalls.Add((path, new Dictionary<string, string>(query)));
+        var page = int.Parse(query.GetValueOrDefault("page", "1"));
+        List<TmdbItem> results = path.Contains("tv") ? [BreakingBad(), AttackOnTitan()] : [Matrix()];
+        return Task.FromResult(new TmdbPage { Page = page, TotalPages = 50, TotalResults = 1000, Results = results });
+    }
+
+    public Task<List<TmdbGenre>> GetGenresAsync(TmdbType type, CancellationToken ct = default)
+    {
+        Check();
+        return Task.FromResult(new List<TmdbGenre> { new() { Id = 28, Name = "Acción" }, new() { Id = 16, Name = "Animación" }, new() { Id = 878, Name = "Ciencia ficción" } });
+    }
+
+    public Task<List<TmdbProvider>> GetWatchProvidersAsync(TmdbType type, string region, CancellationToken ct = default)
+    {
+        Check();
+        return Task.FromResult(new List<TmdbProvider>
+        {
+            new() { ProviderId = 8, ProviderName = "Netflix", LogoPath = "/netflix.jpg", DisplayPriority = 1 },
+            new() { ProviderId = 1899, ProviderName = "Max", LogoPath = "/max.jpg", DisplayPriority = 2 },
+        });
+    }
+
+    public Task<TmdbPerson?> GetPersonAsync(int id, string? language = null, CancellationToken ct = default)
+    {
+        Check();
+        if (id != 6384) return Task.FromResult<TmdbPerson?>(null);
+        return Task.FromResult<TmdbPerson?>(new TmdbPerson
+        {
+            Id = 6384,
+            Name = "Keanu Reeves",
+            // Sin biografía en español: se completa con la de inglés.
+            Biography = language == "en-US" ? "Keanu Charles Reeves is a Canadian actor." : "",
+            Birthday = "1964-09-02",
+            PlaceOfBirth = "Beirut, Lebanon",
+            KnownForDepartment = "Acting",
+            ImdbId = "nm0000206",
+            CombinedCredits = new()
+            {
+                Cast =
+                [
+                    new() { Id = 603, MediaType = "movie", Title = "Matrix", ReleaseDate = "1999-03-30", Character = "Neo", PosterPath = "/m.jpg", VoteCount = 25000 },
+                    new() { Id = 603, MediaType = "movie", Title = "Matrix", ReleaseDate = "1999-03-30", Character = "Neo", PosterPath = "/m.jpg", VoteCount = 25000 },
+                    new() { Id = 245891, MediaType = "movie", Title = "John Wick", ReleaseDate = "2014-10-22", Character = "John Wick", PosterPath = "/jw.jpg", VoteCount = 18000 },
+                ],
+                Crew = [new() { Id = 99999, MediaType = "movie", Title = "Man of Tai Chi", ReleaseDate = "2013-07-04", Job = "Director", Department = "Directing" }],
+            },
+        });
+    }
+
+    public Task<TmdbCredits?> GetCreditsAsync(TmdbType type, int id, CancellationToken ct = default)
+    {
+        Check();
+        TmdbCredits? c = (type, id) switch
+        {
+            (TmdbType.Movie, 603) => new TmdbCredits
+            {
+                Cast = [new() { Id = 6384, Name = "Keanu Reeves", Character = "Neo", Order = 0 }, new() { Id = 2975, Name = "Laurence Fishburne", Character = "Morpheus", Order = 1 }],
+                Crew = [new() { Id = 9339, Name = "Lana Wachowski", Job = "Director", Department = "Directing" }, new() { Id = 9339, Name = "Lana Wachowski", Job = "Writer", Department = "Writing" }],
+            },
+            _ => null,
+        };
+        return Task.FromResult(c);
+    }
+
+    public Task<TmdbCollection?> GetCollectionAsync(int id, CancellationToken ct = default)
+    {
+        Check();
+        return Task.FromResult<TmdbCollection?>(id != 2344 ? null : new TmdbCollection
+        {
+            Id = 2344,
+            Name = "Matrix: Colección",
+            Overview = "La saga completa.",
+            Parts =
+            [
+                new() { Id = 604, Title = "Matrix Reloaded", ReleaseDate = "2003-05-15" },
+                new() { Id = 603, Title = "Matrix", ReleaseDate = "1999-03-30" },
+            ],
+        });
+    }
+
+    public Task<TmdbImages?> GetImagesAsync(TmdbType type, int id, CancellationToken ct = default)
+    {
+        Check();
+        return Task.FromResult<TmdbImages?>((type, id) != (TmdbType.Movie, 603) ? null : new TmdbImages
+        {
+            Backdrops = [new() { FilePath = "/fondo1.jpg", Width = 1920, Height = 1080, VoteAverage = 5 }],
+            Posters = [new() { FilePath = "/poster1.jpg", Width = 1000, Height = 1500, VoteAverage = 5 }, new() { FilePath = "/poster2.jpg", Width = 1000, Height = 1500 }],
+        });
+    }
+
+    public Task<TmdbFindResult?> FindByImdbIdAsync(string imdbId, CancellationToken ct = default)
+    {
+        Check();
+        TmdbFindResult? r = imdbId switch
+        {
+            "tt0133093" => new(TmdbType.Movie, 603),
+            "tt0903747" => new(TmdbType.Tv, 1396),
+            _ => null,
+        };
+        return Task.FromResult(r);
     }
 
     private void Check()

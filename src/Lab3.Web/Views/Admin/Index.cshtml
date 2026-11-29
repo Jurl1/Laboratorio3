@@ -1,0 +1,52 @@
+@model AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Admin";
+    var max = Math.Max(1, Model.ReviewsPerDay.Select(d => d.Count).DefaultIfEmpty(0).Max());
+    var stats = new (string Label, int Value, string? Link)[]
+    {
+        ("Usuarios", Model.Users, "/admin/usuarios"),
+        ("Puntajes", Model.Reviews, null),
+        ("Reviews con texto", Model.ReviewsWithText, null),
+        ("Ocultas por moderación", Model.HiddenReviews, "/admin/reportes?resueltas=true"),
+        ("Comentarios", Model.Comments, null),
+        ("Listas", Model.Lists, null),
+        ("Denuncias pendientes", Model.PendingReports, "/admin/reportes"),
+        ("Respuestas en cache", Model.CachedResponses, null),
+    };
+}
+
+<h1 class="h3 mb-3">Panel de admin</h1>
+<partial name="_AdminNav" />
+
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+    @foreach (var (label, value, link) in stats)
+    {
+        <div class="col">
+            <div class="card h-100 @(label == "Denuncias pendientes" && value > 0 ? "border-warning" : "")">
+                <div class="card-body">
+                    <div class="fs-3 fw-bold @(label == "Denuncias pendientes" && value > 0 ? "text-warning" : "")">@value.ToString("N0")</div>
+                    @if (link is not null)
+                    {
+                        <a class="small" href="@link">@label</a>
+                    }
+                    else
+                    {
+                        <div class="small text-body-secondary">@label</div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<h2 class="h5">Puntajes por día (últimos 14 días)</h2>
+<ol class="list-unstyled small rating-bars admin-bars">
+    @foreach (var (day, count) in Model.ReviewsPerDay)
+    {
+        <li class="d-flex align-items-center gap-2">
+            <span class="admin-bar-day text-body-secondary">@day.ToString("dd/MM")</span>
+            <span class="rating-bar flex-grow-1"><span class="rating-bar-fill w-pct-@((int)Math.Round(count * 100.0 / max / 5) * 5)"></span></span>
+            <span class="rating-bar-count">@count</span>
+        </li>
+    }
+</ol>

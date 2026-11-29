@@ -4,7 +4,7 @@
 }
 
 <div class="d-flex align-items-center gap-3 mb-4">
-    <div class="avatar rounded-circle" aria-hidden="true">@Display.Initials(Model.DisplayName)</div>
+    <partial name="_Avatar" model='(Model.AvatarUrl, Model.DisplayName, "md")' />
     <div class="flex-grow-1">
         <h1 class="h3 mb-0">@Model.DisplayName</h1>
         <div class="text-body-secondary">@@@Model.UserName · miembro desde @Display.Date(Model.CreatedAt)</div>
@@ -12,6 +12,14 @@
     @if (Model.IsMe)
     {
         <a class="btn btn-outline-secondary btn-sm" href="/cuenta/perfil">Editar perfil</a>
+    }
+    else if (User.Identity?.IsAuthenticated == true)
+    {
+        <form method="post" action="/usuario/@Model.UserName/seguir" asp-antiforgery="true">
+            <button type="submit" class="btn btn-sm @(Model.IAmFollowing ? "btn-outline-secondary" : "btn-warning")">
+                @(Model.IAmFollowing ? "Siguiendo ✓" : "＋ Seguir")
+            </button>
+        </form>
     }
 </div>
 
@@ -23,6 +31,9 @@
 <div class="d-flex gap-4 mb-4 small text-body-secondary">
     <span><strong class="text-body">@Model.Reviews.Count</strong> reviews</span>
     <span><strong class="text-body">@Model.Bookmarks.Count</strong> títulos guardados</span>
+    <a class="link-secondary" href="/usuario/@Model.UserName/seguidores"><strong class="text-body">@Model.Followers</strong> seguidores</a>
+    <a class="link-secondary" href="/usuario/@Model.UserName/seguidos"><strong class="text-body">@Model.Following</strong> seguidos</a>
+    <a href="/usuario/@Model.UserName/estadisticas">Estadísticas →</a>
 </div>
 
 <ul class="nav nav-tabs mb-3" role="tablist">
@@ -30,7 +41,10 @@
         <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#perfil-reviews" type="button" role="tab" aria-selected="true">Reviews</button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#perfil-listas" type="button" role="tab" aria-selected="false">Listas</button>
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#perfil-listas" type="button" role="tab" aria-selected="false">Watchlist</button>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" href="/usuario/@Model.UserName/listas">Listas →</a>
     </li>
 </ul>
 

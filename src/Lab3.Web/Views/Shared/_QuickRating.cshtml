@@ -1,0 +1,32 @@
+@model QuickRatingModel
+@* Puntuar con un click, sin escribir review (como IMDb). Lo maneja site.js con fetch a /api/puntaje. *@
+@{
+    var signedIn = User.Identity?.IsAuthenticated == true;
+}
+@if (Model.CanRate)
+{
+    <div class="quick-rating mt-3" data-quick-rating data-tipo="@Model.Tipo" data-tmdb-id="@Model.TmdbId"
+         data-season="@Model.Season" data-episode="@Model.Episode" data-current="@Model.Current">
+        <div class="small text-body-secondary mb-1">
+            Tu puntaje: <strong class="text-warning" data-quick-rating-label>@(Model.Current is { } c ? $"{c}/10" : "sin puntuar")</strong>
+            @if (signedIn)
+            {
+                <button type="button" class="btn btn-link btn-sm p-0 ms-2 align-baseline @(Model.Current is null ? "d-none" : "")" data-quick-rating-clear>Quitar</button>
+            }
+        </div>
+        <div class="star-row" role="group" aria-label="Puntuar del 1 al 10">
+            @for (var i = 1; i <= 10; i++)
+            {
+                @if (signedIn)
+                {
+                    <button type="button" class="star @(Model.Current >= i ? "on" : "")" data-value="@i" aria-label="Puntuar @i de 10" title="@i">★</button>
+                }
+                else
+                {
+                    <a class="star text-decoration-none" href="@Model.LoginUrl" aria-label="Entrá para puntuar" title="Entrá para puntuar">★</a>
+                }
+            }
+        </div>
+        <div class="small text-danger mt-1" data-quick-rating-error aria-live="polite"></div>
+    </div>
+}

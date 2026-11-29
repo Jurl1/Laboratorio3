@@ -1,0 +1,10 @@
+@{
+    var path = Context.Request.Path.Value ?? "";
+    string Active(string p) => path == p ? "active" : "";
+}
+<ul class="nav nav-pills gap-1 mb-4" aria-label="Panel de admin">
+    <li class="nav-item"><a class="nav-link py-1 px-3 @Active("/admin")" href="/admin">Resumen</a></li>
+    <li class="nav-item"><a class="nav-link py-1 px-3 @Active("/admin/reportes")" href="/admin/reportes">Denuncias</a></li>
+    <li class="nav-item"><a class="nav-link py-1 px-3 @Active("/admin/usuarios")" href="/admin/usuarios">Usuarios</a></li>
+    <li class="nav-item"><a class="nav-link py-1 px-3 @Active("/admin/registro")" href="/admin/registro">Registro</a></li>
+</ul>

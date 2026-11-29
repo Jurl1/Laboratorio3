@@ -1,4 +1,4 @@
-﻿@model HomeViewModel
+@model HomeViewModel
 @{
     ViewData["Title"] = "Inicio";
 }
@@ -8,10 +8,25 @@
     <p class="lead text-body-secondary mb-4">Buscá un título, puntualo del 1 al 10 y armá tus listas.</p>
     <form class="d-flex gap-2 hero-search" role="search" method="get" action="/buscar">
         <input class="form-control form-control-lg" type="search" name="q" maxlength="100" required
-               placeholder="Ej: Matrix, Breaking Bad, Frieren…" aria-label="Buscar" />
+               placeholder="Ej: Matrix, Breaking Bad, Frieren…" aria-label="Buscar" autocomplete="off" data-suggest />
         <button class="btn btn-warning btn-lg" type="submit">Buscar</button>
     </form>
 </section>
+
+@if (Model.ForYou.Count > 0)
+{
+    <section class="mb-5">
+        <h2 class="h4 section-title">Porque le diste @Model.BecauseYouLikedRating a <span class="text-warning">@Model.BecauseYouLiked</span></h2>
+        <partial name="_CardRow" model="Model.ForYou" />
+    </section>
+}
+@if (Model.ContinueWatching.Count > 0)
+{
+    <section class="mb-5">
+        <h2 class="h4 section-title d-flex align-items-baseline gap-3">Seguir viendo <a class="fs-6 fw-normal" href="/proximamente">Lo que se viene →</a></h2>
+        <partial name="_CardRow" model="Model.ContinueWatching" />
+    </section>
+}
 
 @if (Model.CatalogError is not null)
 {
@@ -20,15 +35,15 @@
 else if (Model.Lists is { } lists)
 {
     <section class="mb-5">
-        <h2 class="h4 section-title">Películas en tendencia</h2>
+        <h2 class="h4 section-title d-flex align-items-baseline gap-3">Películas en tendencia <a class="fs-6 fw-normal" href="/explorar?tipo=pelicula&lista=tendencias">Ver más →</a></h2>
         <partial name="_CardRow" model="lists.TrendingMovies" />
     </section>
     <section class="mb-5">
-        <h2 class="h4 section-title">Series en tendencia</h2>
+        <h2 class="h4 section-title d-flex align-items-baseline gap-3">Series en tendencia <a class="fs-6 fw-normal" href="/explorar?tipo=serie&lista=tendencias">Ver más →</a></h2>
         <partial name="_CardRow" model="lists.TrendingTv" />
     </section>
     <section class="mb-5">
-        <h2 class="h4 section-title">Anime popular</h2>
+        <h2 class="h4 section-title d-flex align-items-baseline gap-3">Anime popular <a class="fs-6 fw-normal" href="/explorar?tipo=anime&lista=popular">Ver más →</a></h2>
         <partial name="_CardRow" model="lists.Anime" />
     </section>
 }

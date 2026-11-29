@@ -21,8 +21,11 @@ services:
       # Datos de demo para la entrega (Fase 8). Idempotente: solo carga si no existen.
       Demo__Seed: ${Demo__Seed:-false}
       Demo__Password: ${Demo__Password:-}
+      # Primer admin del sitio (registrarlo primero y reiniciar la app).
+      Admin__UserName: ${Admin__UserName:-}
     volumes:
       - dataprotection-keys:/keys
+      - avatars:/data/avatars
     depends_on:
       db:
         condition: service_healthy
@@ -84,6 +87,7 @@ volumes:
   pgdata:
   dataprotection-keys:
   backups:
+  avatars:
 
 networks:
   lab3_net:

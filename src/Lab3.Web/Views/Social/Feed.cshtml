@@ -1,0 +1,34 @@
+@model FeedViewModel
+@{
+    ViewData["Title"] = "Actividad";
+}
+
+<h1 class="h3 mb-2">Actividad</h1>
+<p class="text-body-secondary small">Lo último que puntuaron y reseñaron las @Model.Following @(Model.Following == 1 ? "persona" : "personas") que seguís.</p>
+
+@if (Model.Following == 0)
+{
+    <p class="text-body-secondary">Todavía no seguís a nadie. Entrá al perfil de alguien desde una review y tocá “Seguir”.</p>
+}
+else if (Model.Items.Count == 0)
+{
+    <p class="text-body-secondary">Todavía no hay actividad.</p>
+}
+else
+{
+    @foreach (var r in Model.Items)
+    {
+        <partial name="_ReviewCard" model="r" view-data='new ViewDataDictionary(ViewData) { ["ShowTitle"] = true }' />
+    }
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav aria-label="Páginas">
+            <ul class="pagination justify-content-center">
+                <li class="page-item @(Model.Page <= 1 ? "disabled" : "")"><a class="page-link" href="/actividad?pagina=@(Model.Page - 1)">Anterior</a></li>
+                <li class="page-item disabled"><span class="page-link">@Model.Page de @Model.TotalPages</span></li>
+                <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")"><a class="page-link" href="/actividad?pagina=@(Model.Page + 1)">Siguiente</a></li>
+            </ul>
+        </nav>
+    }
+}

@@ -1,14 +1,16 @@
-﻿@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @inject UserManager<ApplicationUser> UserManager
+@inject Lab3.Web.Services.Notifier Notifier
 @{
     var signedIn = User.Identity?.IsAuthenticated == true;
     var userName = signedIn ? UserManager.GetUserName(User) : null;
+    var unread = signedIn ? await Notifier.UnreadAsync() : 0;
     var flash = TempData["Flash"] as string;
     var flashError = TempData["FlashError"] as string;
     var currentQuery = Context.Request.Path.StartsWithSegments("/buscar") ? Context.Request.Query["q"].ToString() : "";
 }
 <!DOCTYPE html>
-<html lang="es" data-bs-theme="dark">
+<html lang="es" data-bs-theme="@(Context.Request.Cookies[Lab3.Web.Controllers.UxController.ThemeCookie] == "light" ? "light" : "dark")">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -18,6 +20,7 @@
     <title>@(ViewData["Title"] is string t ? $"{t} · Lab3" : "Lab3")</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @await RenderSectionAsync("Head", required: false)
 </head>
 <body class="d-flex flex-column min-vh-100">
     <a class="visually-hidden-focusable" href="#contenido">Saltar al contenido</a>
@@ -32,33 +35,70 @@
                 <div class="collapse navbar-collapse" id="navbarMain">
                     <ul class="navbar-nav me-auto">
                         <li class="nav-item"><a class="nav-link" href="/">Inicio</a></li>
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="/explorar" role="button" data-bs-toggle="dropdown" aria-expanded="false">Explorar</a>
+                            <ul class="dropdown-menu">
+                                <li><h6 class="dropdown-header">Películas</h6></li>
+                                <li><a class="dropdown-item" href="/explorar?tipo=pelicula&lista=popular">Populares</a></li>
+                                <li><a class="dropdown-item" href="/explorar?tipo=pelicula&lista=top">Top 100</a></li>
+                                <li><a class="dropdown-item" href="/explorar?tipo=pelicula&lista=cines">En cines</a></li>
+                                <li><a class="dropdown-item" href="/explorar?tipo=pelicula&lista=proximos">Próximos estrenos</a></li>
+                                <li><hr class="dropdown-divider" /></li>
+                                <li><h6 class="dropdown-header">Series</h6></li>
+                                <li><a class="dropdown-item" href="/explorar?tipo=serie&lista=popular">Populares</a></li>
+                                <li><a class="dropdown-item" href="/explorar?tipo=serie&lista=top">Top 100</a></li>
+                                <li><a class="dropdown-item" href="/explorar?tipo=serie&lista=emision">En emisión</a></li>
+                                <li><hr class="dropdown-divider" /></li>
+                                <li><h6 class="dropdown-header">Anime</h6></li>
+                                <li><a class="dropdown-item" href="/explorar?tipo=anime&lista=popular">Populares</a></li>
+                                <li><a class="dropdown-item" href="/explorar?tipo=anime&lista=top">Top 100</a></li>
+                                <li><hr class="dropdown-divider" /></li>
+                                <li><a class="dropdown-item" href="/personas">Personas populares</a></li>
+                                <li><a class="dropdown-item" href="/explorar?tipo=pelicula&lista=comunidad">★ Top Lab3</a></li>
+                                <li><a class="dropdown-item" href="/explorar?tipo=pelicula&orden=popularidad">Búsqueda con filtros</a></li>
+                            </ul>
+                        </li>
                         @if (signedIn)
                         {
-                            <li class="nav-item"><a class="nav-link" href="/mis-listas">Mis listas</a></li>
+                            <li class="nav-item"><a class="nav-link" href="/mis-listas">Watchlist</a></li>
+                            <li class="nav-item"><a class="nav-link" href="/actividad">Actividad</a></li>
                         }
                         <li class="nav-item"><a class="nav-link" href="/acerca">Acerca de</a></li>
                     </ul>
 
                     <form class="d-flex my-2 my-lg-0 me-lg-3 search-form" role="search" method="get" action="/buscar">
                         <input class="form-control me-2" type="search" name="q" value="@currentQuery" maxlength="100"
-                               placeholder="Buscar películas, series, anime…" aria-label="Buscar" required />
+                               placeholder="Buscar películas, series, anime…" aria-label="Buscar" required
+                               autocomplete="off" data-suggest />
                         <button class="btn btn-outline-warning" type="submit">Buscar</button>
                     </form>
 
                     <ul class="navbar-nav">
                         @if (signedIn)
                         {
+                            <li class="nav-item">
+                                <a class="nav-link position-relative px-2" href="/notificaciones" aria-label="Notificaciones@(unread > 0 ? $" ({unread} nuevas)" : "")" title="Notificaciones">
+                                    🔔@if (unread > 0) {<span class="badge rounded-pill text-bg-warning notification-count">@(unread > 9 ? "9+" : unread.ToString())</span>}
+                                </a>
+                            </li>
                             <li class="nav-item dropdown">
                                 <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                     @userName
                                 </a>
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li><a class="dropdown-item" href="/usuario/@userName">Mi perfil público</a></li>
-                                    <li><a class="dropdown-item" href="/mis-listas">Mis listas</a></li>
+                                    <li><a class="dropdown-item" href="/mis-listas">Mi watchlist</a></li>
+                                    <li><a class="dropdown-item" href="/listas">Mis listas</a></li>
+                                    <li><a class="dropdown-item" href="/diario">Mi diario</a></li>
+                                    <li><a class="dropdown-item" href="/proximamente">Lo que se viene</a></li>
                                     <li><a class="dropdown-item" href="/cuenta/perfil">Editar perfil</a></li>
+                                    @if (User.IsInRole("Admin"))
+                                    {
+                                        <li><a class="dropdown-item text-warning" href="/admin">Panel de admin</a></li>
+                                    }
                                     <li><hr class="dropdown-divider" /></li>
                                     <li>
-                                        <form method="post" action="/cuenta/logout">
+                                        <form method="post" action="/cuenta/logout" asp-antiforgery="true">
                                             <button type="submit" class="dropdown-item">Salir</button>
                                         </form>
                                     </li>
@@ -99,6 +139,12 @@
             <div>
                 &copy; @DateTime.Now.Year · Santiago Juri Nam · Laboratorio 3 (UBP)
                 · <a href="/acerca" class="link-secondary">Acerca de</a>
+                <form method="post" action="/tema" class="d-inline" asp-antiforgery="true">
+                    <input type="hidden" name="volver" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                    · <button type="submit" class="btn btn-link btn-sm p-0 link-secondary align-baseline theme-toggle">
+                        @(Context.Request.Cookies[Lab3.Web.Controllers.UxController.ThemeCookie] == "light" ? "☾ Tema oscuro" : "☀ Tema claro")
+                    </button>
+                </form>
             </div>
             <div class="d-flex align-items-center gap-2 tmdb-attribution">
                 <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">

@@ -1,0 +1,115 @@
+@model PersonDetail
+@{
+    ViewData["Title"] = Model.Name;
+    int? age = null;
+    if (Model.Birthday is { } b)
+    {
+        var end = Model.Deathday ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        age = end.Year - b.Year - (end < b.AddYears(end.Year - b.Year) ? 1 : 0);
+    }
+}
+
+<div class="row g-4 mb-4">
+    <div class="col-5 col-sm-4 col-md-3">
+        @if (Display.Image(Model.ProfilePath, "h632") is { } photo)
+        {
+            <img src="@photo" alt="@Model.Name" class="img-fluid rounded shadow" />
+        }
+        else
+        {
+            <div class="poster rounded"><div class="poster-placeholder fs-1">@Display.Initials(Model.Name)</div></div>
+        }
+    </div>
+    <div class="col-12 col-sm-8 col-md-9">
+        <h1 class="display-6 fw-bold mb-2">@Model.Name</h1>
+        <dl class="row small mb-3 person-facts">
+            @if (Model.Department is not null)
+            {
+                <dt class="col-sm-3 text-body-secondary">Conocido por</dt>
+                <dd class="col-sm-9">@Model.Department</dd>
+            }
+            @if (Model.Birthday is { } bd)
+            {
+                <dt class="col-sm-3 text-body-secondary">Nacimiento</dt>
+                <dd class="col-sm-9">@Display.LongDate(bd)@(Model.Deathday is null && age is { } a ? $" ({a} años)" : "")@(Model.PlaceOfBirth is { } place ? $" · {place}" : "")</dd>
+            }
+            @if (Model.Deathday is { } dd)
+            {
+                <dt class="col-sm-3 text-body-secondary">Fallecimiento</dt>
+                <dd class="col-sm-9">@Display.LongDate(dd)@(age is { } a2 ? $" ({a2} años)" : "")</dd>
+            }
+        </dl>
+        @if (Model.ImdbId is not null)
+        {
+            <a class="btn btn-outline-light btn-sm mb-3" href="https://www.imdb.com/name/@Model.ImdbId/" target="_blank" rel="noopener noreferrer">Ver en IMDb ↗</a>
+        }
+
+        @if (Model.Biography is not null)
+        {
+            <h2 class="h5">Biografía</h2>
+            @* <details>: "leer más" sin JS. *@
+            @if (Model.Biography.Length > 700)
+            {
+                <details class="person-bio">
+                    <summary><span class="review-body">@Model.Biography[..600]…</span> <span class="link-warning">Leer más</span></summary>
+                    <p class="review-body mt-2">@Model.Biography</p>
+                </details>
+            }
+            else
+            {
+                <p class="review-body">@Model.Biography</p>
+            }
+        }
+    </div>
+</div>
+
+@if (Model.KnownFor.Count > 0)
+{
+    <section class="mb-5">
+        <h2 class="h4 section-title">Conocido por</h2>
+        <partial name="_CardRow" model="Model.KnownFor" />
+    </section>
+}
+
+<section class="mb-4">
+    <h2 class="h4 section-title">Filmografía</h2>
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        @if (Model.Acting.Count > 0)
+        {
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#film-actuacion" type="button" role="tab" aria-selected="true">
+                    Actuación <span class="badge text-bg-secondary">@Model.Acting.Count</span>
+                </button>
+            </li>
+        }
+        @for (var i = 0; i < Model.Crew.Count; i++)
+        {
+            var g = Model.Crew[i];
+            var first = Model.Acting.Count == 0 && i == 0;
+            <li class="nav-item" role="presentation">
+                <button class="nav-link @(first ? "active" : "")" data-bs-toggle="tab" data-bs-target="#film-crew-@i" type="button" role="tab" aria-selected="@(first ? "true" : "false")">
+                    @g.Department <span class="badge text-bg-secondary">@g.Items.Count</span>
+                </button>
+            </li>
+        }
+    </ul>
+    <div class="tab-content">
+        @if (Model.Acting.Count > 0)
+        {
+            <div class="tab-pane fade show active" id="film-actuacion" role="tabpanel">
+                <partial name="_PersonCredits" model="Model.Acting" />
+            </div>
+        }
+        @for (var i = 0; i < Model.Crew.Count; i++)
+        {
+            var first = Model.Acting.Count == 0 && i == 0;
+            <div class="tab-pane fade @(first ? "show active" : "")" id="film-crew-@i" role="tabpanel">
+                <partial name="_PersonCredits" model="Model.Crew[i].Items" />
+            </div>
+        }
+    </div>
+    @if (Model.Acting.Count == 0 && Model.Crew.Count == 0)
+    {
+        <p class="text-body-secondary">TMDB no tiene la filmografía de esta persona.</p>
+    }
+</section>

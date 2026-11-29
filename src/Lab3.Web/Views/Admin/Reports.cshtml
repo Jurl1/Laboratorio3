@@ -1,0 +1,81 @@
+@model AdminReportsViewModel
+@{
+    ViewData["Title"] = "Denuncias";
+    string Reason(ReportReason r) => r switch
+    {
+        ReportReason.SpoilerSinMarcar => "Spoilers sin marcar",
+        ReportReason.Ofensivo => "Ofensivo",
+        ReportReason.Spam => "Spam",
+        _ => "Otro",
+    };
+    string Slug(ReportTarget t) => t switch { ReportTarget.Comment => "comentario", ReportTarget.List => "lista", _ => "review" };
+}
+
+<h1 class="h3 mb-3">Denuncias</h1>
+<partial name="_AdminNav" />
+
+<ul class="nav nav-underline mb-3">
+    <li class="nav-item"><a class="nav-link @(!Model.Resolved ? "active" : "")" href="/admin/reportes">Pendientes</a></li>
+    <li class="nav-item"><a class="nav-link @(Model.Resolved ? "active" : "")" href="/admin/reportes?resueltas=true">Resueltas</a></li>
+</ul>
+
+@if (Model.Items.Count == 0)
+{
+    <p class="text-body-secondary">@(Model.Resolved ? "No hay denuncias resueltas." : "No hay denuncias pendientes. 🎉")</p>
+}
+
+@foreach (var r in Model.Items)
+{
+    <div class="card mb-3 report-card" id="denuncia-@r.Id">
+        <div class="card-body">
+            <div class="d-flex flex-wrap gap-2 align-items-center small mb-2">
+                <span class="badge text-bg-danger">@Reason(r.Reason)</span>
+                <span class="text-body-secondary">por @@@r.Reporter · @Display.Date(r.CreatedAt)</span>
+                @if (r.Resolution is not null)
+                {
+                    <span class="badge text-bg-secondary ms-auto">@r.Resolution</span>
+                }
+            </div>
+            @if (r.Details is not null)
+            {
+                <p class="small fst-italic mb-2">“@r.Details”</p>
+            }
+
+            @if (r.Target is { } t)
+            {
+                <div class="border rounded p-2 mb-2 small @(t.IsHidden ? "opacity-50" : "")">
+                    <div class="text-body-secondary mb-1">
+                        @t.Context · de <a href="/usuario/@t.AuthorUserName">@@@t.AuthorUserName</a>
+                        @if (!t.IsHidden) { <span>· <a href="@t.Url" target="_blank" rel="noopener">ver ↗</a></span> }
+                        @if (t.IsHidden) { <span class="badge text-bg-warning ms-1">Oculto</span> }
+                    </div>
+                    <p class="review-body mb-0 report-preview">@t.Text</p>
+                </div>
+
+                @if (r.ResolvedAt is null)
+                {
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var (action, label, css) in new[] { ("ocultar", "Ocultar", "btn-warning"), ("spoiler", "Marcar spoiler", "btn-outline-warning"), ("borrar", "Borrar", "btn-outline-danger"), ("descartar", "Descartar denuncia", "btn-outline-secondary") })
+                        {
+                            if (action == "spoiler" && r.TargetType != ReportTarget.Review) continue;
+                            <form method="post" action="/admin/reportes/@r.Id/resolver" class="d-inline" data-confirm="@(action == "borrar" ? "¿Borrar el contenido? No se puede deshacer." : null)" asp-antiforgery="true">
+                                <input type="hidden" name="accion" value="@action" />
+                                <button type="submit" class="btn btn-sm @css">@label</button>
+                            </form>
+                        }
+                    </div>
+                }
+                else if (t.IsHidden)
+                {
+                    <form method="post" action="/admin/contenido/@Slug(r.TargetType)/@r.TargetId/mostrar" class="d-inline" asp-antiforgery="true">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">Volver a mostrar</button>
+                    </form>
+                }
+            }
+            else
+            {
+                <p class="small text-body-secondary mb-0">El contenido ya no existe.</p>
+            }
+        </div>
+    </div>
+}

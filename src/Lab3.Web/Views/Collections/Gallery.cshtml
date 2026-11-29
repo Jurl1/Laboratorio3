@@ -1,0 +1,59 @@
+@model GalleryViewModel
+@{
+    var d = Model.Detail;
+    ViewData["Title"] = $"Imágenes · {d.Name}";
+    var url = Display.TitleUrl(d.Type, d.TmdbId);
+    var g = Model.Gallery;
+}
+
+<nav aria-label="Ubicación" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="@url">@d.Name</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Imágenes</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-3">Imágenes de <a class="link-body-emphasis" href="@url">@d.Name</a></h1>
+
+@if (g.Backdrops.Count == 0 && g.Posters.Count == 0)
+{
+    <p class="text-body-secondary">TMDB no tiene imágenes de este título.</p>
+}
+else
+{
+    <p class="small text-body-secondary">Hacé click en una imagen para verla en tamaño original (se abre en otra pestaña).</p>
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#img-fondos" type="button" role="tab" aria-selected="true">
+                Fondos <span class="badge text-bg-secondary">@g.Backdrops.Count</span>
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#img-posters" type="button" role="tab" aria-selected="false">
+                Pósters <span class="badge text-bg-secondary">@g.Posters.Count</span>
+            </button>
+        </li>
+    </ul>
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="img-fondos" role="tabpanel">
+            <div class="gallery-grid gallery-wide">
+                @foreach (var img in g.Backdrops)
+                {
+                    <a href="https://image.tmdb.org/t/p/original@(img.Path)" target="_blank" rel="noopener noreferrer" class="gallery-item ratio ratio-16x9 rounded overflow-hidden">
+                        <img src="@Display.Image(img.Path, "w500")" alt="Fondo de @d.Name (@img.Width×@img.Height)" loading="lazy" />
+                    </a>
+                }
+            </div>
+        </div>
+        <div class="tab-pane fade" id="img-posters" role="tabpanel">
+            <div class="gallery-grid">
+                @foreach (var img in g.Posters)
+                {
+                    <a href="https://image.tmdb.org/t/p/original@(img.Path)" target="_blank" rel="noopener noreferrer" class="gallery-item poster rounded">
+                        <img src="@Display.Image(img.Path, "w342")" alt="Póster de @d.Name (@img.Width×@img.Height)" loading="lazy" />
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+}

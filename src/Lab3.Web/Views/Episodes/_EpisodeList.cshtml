@@ -1,0 +1,127 @@
+@model EpisodeListViewModel
+@{
+    var series = Model.Series;
+    // Imagen de reemplazo si TMDB no tiene la del episodio: fondo de la serie → póster de la temporada.
+    var fallback = Display.Image(series.BackdropPath, "w300") ?? Display.Image(Model.SeasonPoster ?? series.PosterPath, "w342");
+    string PageUrl(int p) => Model.BaseUrl + (Model.BaseUrl.Contains('?') ? "&" : "?") + $"pagina={p}";
+}
+
+@if (Model.Rows.Count == 0)
+{
+    <p class="text-body-secondary">
+        @(Model.Query.Length > 0 ? $"No hay episodios que coincidan con “{Model.Query}”." : "Esta temporada todavía no tiene episodios cargados en TMDB.")
+    </p>
+}
+else
+{
+    @if (Model.TotalPages > 1 || Model.Query.Length > 0)
+    {
+        var from = (Model.Page - 1) * 50 + 1;
+        var to = from + Model.Rows.Count - 1;
+        <p class="small text-body-secondary mb-2">Episodios @from–@to de @Model.TotalCount@(Model.Query.Length > 0 ? $" que coinciden con “{Model.Query}”" : "")</p>
+    }
+
+    <ol class="list-unstyled episode-list">
+        @foreach (var row in Model.Rows)
+        {
+            var e = row.Episode;
+            var url = Display.EpisodeUrl(series.TmdbId, e.Season, e.Number);
+            var still = Display.Image(e.StillPath, "w300");
+            <li class="mb-3">
+                <a class="episode-row card text-decoration-none" href="@url">
+                    <div class="row g-0">
+                        <div class="col-12 col-sm-4 col-lg-3 position-relative">
+                            <div class="episode-still ratio ratio-16x9 rounded-start overflow-hidden">
+                                @if (still is not null)
+                                {
+                                    <img src="@still" alt="" loading="lazy" />
+                                }
+                                else if (fallback is not null)
+                                {
+                                    <img src="@fallback" alt="" loading="lazy" class="is-fallback" />
+                                }
+                                else
+                                {
+                                    <div class="poster-placeholder">@Display.EpisodeCode(e.Season, e.Number)</div>
+                                }
+                            </div>
+                            @if (still is null && fallback is not null)
+                            {
+                                <span class="episode-still-code">@Display.EpisodeCode(e.Season, e.Number)</span>
+                            }
+                            @* Fuera del .ratio: Bootstrap estira a todos sus hijos directos. *@
+                            @if (row.MyRating is { } mine)
+                            {
+                                <span class="badge my-rating-badge" title="Tu puntaje: @mine/10" data-my-rating="@mine">
+                                    <span class="visually-hidden">Tu puntaje: </span>@mine
+                                </span>
+                            }
+                        </div>
+                        <div class="col min-w-0">
+                            <div class="card-body py-2 py-sm-3">
+                                <div class="d-flex flex-wrap align-items-baseline gap-2">
+                                    <span class="text-body-secondary small fw-semibold">@Display.EpisodeCode(e.Season, e.Number)</span>
+                                    <h2 class="h6 mb-0 text-body fw-semibold">@e.Name</h2>
+                                </div>
+                                @if (e.OriginalName is not null)
+                                {
+                                    <div class="episode-original small" lang="@series.OriginalLanguage">@e.OriginalName</div>
+                                }
+                                <div class="small text-body-secondary mb-1">
+                                    @if (e.AirDate is { } d)
+                                    {
+                                        <span>@Display.LongDate(d)</span>
+                                    }
+                                    @if (e.RuntimeMinutes is { } rt) { <span> · @rt min</span> }
+                                    @if (!row.IsReleased) { <span class="badge text-bg-info ms-1">Próximamente</span> }
+                                </div>
+                                <div class="d-flex flex-wrap gap-3 small mb-1">
+                                    @if (e.VoteAverage > 0)
+                                    {
+                                        <span title="Puntaje en TMDB">★ <strong>@e.VoteAverage.ToString("0.0")</strong> <span class="text-body-secondary">TMDB</span></span>
+                                    }
+                                    <span title="Puntaje de la comunidad Lab3">
+                                        <strong class="text-warning">@(row.CommunityAverage?.ToString("0.0") ?? "—")</strong>
+                                        <span class="text-body-secondary">Lab3 · @row.CommunityCount @(row.CommunityCount == 1 ? "review" : "reviews")</span>
+                                    </span>
+                                </div>
+                                @if (e.Overview is not null)
+                                {
+                                    <p class="small text-body-secondary mb-0 episode-overview">@e.Overview</p>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </li>
+        }
+    </ol>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav aria-label="Páginas de episodios">
+            <ul class="pagination justify-content-center flex-wrap">
+                <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                    <a class="page-link" href="@PageUrl(Model.Page - 1)">Anterior</a>
+                </li>
+                @for (var p = 1; p <= Model.TotalPages; p++)
+                {
+                    // Páginas cercanas, la primera y la última; el resto con "…".
+                    if (p == 1 || p == Model.TotalPages || Math.Abs(p - Model.Page) <= 2)
+                    {
+                        <li class="page-item @(p == Model.Page ? "active" : "")">
+                            <a class="page-link" href="@PageUrl(p)" aria-current="@(p == Model.Page ? "page" : null)">@p</a>
+                        </li>
+                    }
+                    else if (p == 2 || p == Model.TotalPages - 1)
+                    {
+                        <li class="page-item disabled"><span class="page-link">…</span></li>
+                    }
+                }
+                <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                    <a class="page-link" href="@PageUrl(Model.Page + 1)">Siguiente</a>
+                </li>
+            </ul>
+        </nav>
+    }
+}

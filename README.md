@@ -21,7 +21,22 @@ Sitio estilo IMDb: buscás un título, lo puntuás del 1 al 10, escribís tu rev
 | Registro, login, perfil, cambio y recuperación de contraseña | `/cuenta/*` |
 | Acerca de y atribuciones | `/acerca` |
 
-Likes y bookmarks se guardan con `fetch` (`POST /api/reviews/{id}/like`, `POST /api/bookmarks`), sin recargar la página.
+Likes, bookmarks y puntajes rápidos se guardan con `fetch` (`POST /api/reviews/{id}/like`, `POST /api/bookmarks`, `POST /api/puntaje`), sin recargar la página.
+
+### Funcionalidades tipo IMDb ([`PLAN-2.md`](PLAN-2.md), fases 9 a 18)
+
+| Funcionalidad | Ruta |
+|---|---|
+| Temporadas y episodios con reviews propias; temporadas largas paginadas, órdenes alternativos y nombre original como subtítulo | `/titulo/serie/{id}/temporada/{n}[/episodio/{e}]`, `/titulo/serie/{id}/grupo/{id}` |
+| Explorar: populares, Top 100, tendencias, en cines, próximos, en emisión, Top Lab3; filtros por género, años, puntaje, plataforma en AR, idioma y duración | `/explorar` |
+| Puntuar con un click sin escribir review, distribución de puntajes, reviews ordenables y paginadas | detalle de cada título y episodio |
+| Personas: biografía y filmografía; reparto y equipo completos | `/persona/{id}`, `/personas`, `/titulo/{tipo}/{id}/reparto` |
+| Ficha técnica (clasificación, presupuesto, productoras), sagas y galería de imágenes | `/coleccion/{id}`, `/titulo/{tipo}/{id}/imagenes` |
+| Listas propias (públicas o privadas, ordenables, con notas), diario y "Lo que se viene" | `/listas`, `/diario`, `/proximamente` |
+| Seguir usuarios, actividad, comentarios en reviews y notificaciones | `/actividad`, `/reviews/{id}`, `/notificaciones` |
+| Estadísticas, foto de perfil, importar puntajes de IMDb, exportar datos y borrar la cuenta | `/usuario/{u}/estadisticas`, `/cuenta/importar`, `/cuenta/exportar`, `/cuenta/borrar` |
+| Moderación: denuncias, ocultar o borrar contenido, suspender cuentas | `/reportar`, `/admin` |
+| Autocompletado del buscador, recomendaciones personales y tema claro u oscuro | toda la web |
 
 ## Stack
 
@@ -90,7 +105,7 @@ Servicios del compose (ninguno publica puertos):
 
 | Servicio | Qué hace |
 |---|---|
-| `app` | La web en `:8080`. Data Protection keys en el volumen `dataprotection-keys`. |
+| `app` | La web en `:8080`. Data Protection keys en el volumen `dataprotection-keys` y fotos de perfil en `avatars`. |
 | `db` | `postgres:17-alpine`, datos en el volumen `pgdata`. |
 | `backup` | `pg_dump` diario al volumen `backups`. Guarda 7 diarios, 4 semanales y 2 mensuales. |
 | `cloudflared` | Tunnel `lab3`: `lab3.juriserver.website` → `http://app:8080`. |
@@ -114,6 +129,18 @@ $C stop app
 $C exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"'
 $C exec backup sh -c 'zcat /backups/last/"$POSTGRES_DB"-latest.sql.gz | PGPASSWORD="$POSTGRES_PASSWORD" psql -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 $C start app
+```
+
+### Admin
+
+Registrá tu usuario en el sitio, poné `Admin__UserName=<tu usuario>` en `deploy/.env` y reiniciá la app (`up -d`). Vas a ver "Panel de admin" en el menú de tu usuario.
+
+### Fotos de perfil
+
+Se guardan en el volumen `avatars`, que **no** entra en el `pg_dump`. Para respaldarlas:
+
+```bash
+docker run --rm -v lab3_avatars:/a -v "$PWD":/out alpine tar czf /out/avatars.tgz -C /a .
 ```
 
 ### Datos de demo

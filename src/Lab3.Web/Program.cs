@@ -50,6 +50,9 @@ builder.Services
     .AddDefaultTokenProviders()
     .AddErrorDescriber<SpanishIdentityErrorDescriber>();
 
+// Suspender a un usuario (o cambiar su contraseña) cierra sus sesiones en menos de un minuto.
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
+
 builder.Services.ConfigureApplicationCookie(o =>
 {
     o.LoginPath = "/cuenta/login";
@@ -96,9 +99,14 @@ builder.Services.AddControllersWithViews(o =>
 // ---------- Rate limiting en login y registro ----------
 // 10 intentos por minuto por IP (la IP real llega por ForwardedHeaders).
 var authPerMinute = config.GetValue("RateLimit:AuthPerMinute", 10);
+var socialPerMinute = config.GetValue("RateLimit:SocialPerMinute", 20);
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // Comentarios, denuncias y seguir: 20 por minuto por usuario (o IP si no hay sesión).
+    o.AddPolicy(RateLimits.Social, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.User.UserId() ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = socialPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.AddPolicy(RateLimits.Auth, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = authPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -133,7 +141,17 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 builder.Services.AddScoped<ApiCache>();
 builder.Services.AddScoped<ICatalogService, CatalogService>();
+builder.Services.AddScoped<IExploreService, ExploreService>();
+builder.Services.AddScoped<CommunityRanking>();
 builder.Services.AddScoped<DemoSeeder>();
+builder.Services.AddScoped<AdminSeeder>();
+builder.Services.AddScoped<ModerationTargets>();
+builder.Services.AddScoped<Notifier>();
+builder.Services.Configure<AvatarOptions>(config.GetSection("Avatars"));
+builder.Services.AddSingleton<Avatars>();
+builder.Services.AddSingleton<ImportQueue>();
+builder.Services.AddHostedService<ImdbImportWorker>();
+builder.Services.AddHostedService<CacheCleanup>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<MyRatings>();
 
@@ -147,6 +165,8 @@ using (var scope = app.Services.CreateScope())
         db.Database.Migrate();
     else
         db.Database.EnsureCreated(); // Tests con SQLite.
+
+    await scope.ServiceProvider.GetRequiredService<AdminSeeder>().SeedAsync();
 
     if (config.GetValue<bool>("Demo:Seed"))
         await scope.ServiceProvider.GetRequiredService<DemoSeeder>().SeedAsync();
@@ -173,8 +193,9 @@ app.UseSecurityHeaders(enableCsp: !isDev);
 
 // Sin UseHttpsRedirection: Cloudflare termina TLS y fuerza HTTPS ("Always Use HTTPS").
 app.UseRouting();
-app.UseRateLimiter();
 app.UseAuthentication();
+// Después de la autenticación: las políticas "social" limitan por usuario.
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapStaticAssets();

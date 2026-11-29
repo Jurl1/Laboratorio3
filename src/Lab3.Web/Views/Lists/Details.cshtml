@@ -1,0 +1,130 @@
+@model ListDetailViewModel
+@{
+    ViewData["Title"] = Model.Name;
+    var signedIn = User.Identity?.IsAuthenticated == true;
+}
+
+<nav aria-label="Ubicación" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="/usuario/@Model.OwnerUserName">@Model.OwnerDisplayName</a></li>
+        <li class="breadcrumb-item"><a href="/usuario/@Model.OwnerUserName/listas">Listas</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@Model.Name</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
+    <div class="min-w-0">
+        <h1 class="h3 mb-1">
+            @Model.Name
+            @if (!Model.IsPublic) { <span class="badge text-bg-secondary fs-6 align-middle">Privada</span> }
+        </h1>
+        <div class="small text-body-secondary">
+            de <a href="/usuario/@Model.OwnerUserName">@Model.OwnerDisplayName</a> · @Model.Items.Count @(Model.Items.Count == 1 ? "título" : "títulos") · actualizada el @Display.Date(Model.UpdatedAt)
+        </div>
+        @if (Model.Description is not null)
+        {
+            <p class="bio mt-2 mb-0">@Model.Description</p>
+        }
+    </div>
+    @if (!Model.IsMine && signedIn && Model.IsPublic)
+    {
+        <a class="small link-secondary" href="/reportar?tipo=lista&id=@Model.Id&volver=/listas/@Model.Id">Reportar lista</a>
+    }
+</div>
+
+@if (Model.IsMine)
+{
+    <details class="card mb-4">
+        <summary class="card-header small fw-semibold">Editar lista</summary>
+        <div class="card-body">
+            <form method="post" action="/listas/@Model.Id/editar" asp-antiforgery="true">
+                <div class="row g-2">
+                    <div class="col-md-5">
+                        <label class="form-label small" for="Name">Nombre</label>
+                        <input class="form-control form-control-sm" id="Name" name="Name" value="@Model.Name" maxlength="100" required />
+                    </div>
+                    <div class="col-md-7">
+                        <label class="form-label small" for="Description">Descripción</label>
+                        <input class="form-control form-control-sm" id="Description" name="Description" value="@Model.Description" maxlength="500" />
+                    </div>
+                </div>
+                <div class="form-check mt-2">
+                    <input class="form-check-input" type="checkbox" id="IsPublic" name="IsPublic" value="true" checked="@Model.IsPublic" />
+                    <input type="hidden" name="IsPublic" value="false" />
+                    <label class="form-check-label small" for="IsPublic">Pública</label>
+                </div>
+                <button type="submit" class="btn btn-warning btn-sm mt-2">Guardar</button>
+            </form>
+            <form method="post" action="/listas/@Model.Id/borrar" class="mt-3" data-confirm="¿Borrar la lista “@Model.Name”? No se puede deshacer." asp-antiforgery="true">
+                <button type="submit" class="btn btn-outline-danger btn-sm">Borrar lista</button>
+            </form>
+        </div>
+    </details>
+}
+
+@if (Model.Items.Count == 0)
+{
+    <p class="text-body-secondary">
+        La lista está vacía. @(Model.IsMine ? "Agregá títulos desde su página con “Agregar a una lista”." : "")
+    </p>
+}
+else
+{
+    <ol class="list-unstyled list-items">
+        @for (var i = 0; i < Model.Items.Count; i++)
+        {
+            var item = Model.Items[i];
+            var url = Display.TitleUrl(item.Type, item.TmdbId);
+            <li class="card mb-2" id="item-@item.TitleId">
+                <div class="card-body py-2 d-flex gap-3 align-items-center">
+                    <span class="list-position text-body-secondary fw-bold">@(i + 1)</span>
+                    <a href="@url" class="flex-shrink-0">
+                        @if (Display.Image(item.PosterPath, "w92") is { } p)
+                        {
+                            <img src="@p" alt="Póster de @item.Name" class="rounded mini-poster" loading="lazy" />
+                        }
+                        else
+                        {
+                            <span class="rounded mini-poster poster-placeholder small">@item.Name</span>
+                        }
+                    </a>
+                    <div class="flex-grow-1 min-w-0">
+                        <a class="fw-semibold link-body-emphasis" href="@url">@item.Name</a>
+                        <span class="small text-body-secondary">@Display.TypeLabel(item.Type, item.IsAnime)@(item.Year is { } y ? $" · {y}" : "")</span>
+                        @if (Model.IsMine)
+                        {
+                            <form method="post" action="/listas/@Model.Id/nota" class="d-flex gap-1 mt-1 list-note-form" asp-antiforgery="true">
+                                <input type="hidden" name="titleId" value="@item.TitleId" />
+                                <input class="form-control form-control-sm" name="note" value="@item.Note" maxlength="300" placeholder="Nota (opcional)" aria-label="Nota sobre @item.Name" />
+                                <button class="btn btn-sm btn-outline-secondary" type="submit">Guardar</button>
+                            </form>
+                        }
+                        else if (item.Note is not null)
+                        {
+                            <div class="small fst-italic text-body-secondary mt-1">“@item.Note”</div>
+                        }
+                    </div>
+                    @if (Model.IsMine)
+                    {
+                        <div class="d-flex flex-column gap-1">
+                            <form method="post" action="/listas/@Model.Id/mover" asp-antiforgery="true">
+                                <input type="hidden" name="titleId" value="@item.TitleId" />
+                                <input type="hidden" name="dir" value="arriba" />
+                                <button class="btn btn-sm btn-outline-secondary py-0" type="submit" disabled="@(i == 0)" aria-label="Subir @item.Name">▲</button>
+                            </form>
+                            <form method="post" action="/listas/@Model.Id/mover" asp-antiforgery="true">
+                                <input type="hidden" name="titleId" value="@item.TitleId" />
+                                <input type="hidden" name="dir" value="abajo" />
+                                <button class="btn btn-sm btn-outline-secondary py-0" type="submit" disabled="@(i == Model.Items.Count - 1)" aria-label="Bajar @item.Name">▼</button>
+                            </form>
+                        </div>
+                        <form method="post" action="/listas/@Model.Id/quitar" asp-antiforgery="true">
+                            <input type="hidden" name="titleId" value="@item.TitleId" />
+                            <button class="btn btn-sm btn-link link-danger" type="submit" aria-label="Quitar @item.Name">Quitar</button>
+                        </form>
+                    }
+                </div>
+            </li>
+        }
+    </ol>
+}

@@ -11,6 +11,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<ReviewLike> ReviewLikes => Set<ReviewLike>();
     public DbSet<Bookmark> Bookmarks => Set<Bookmark>();
     public DbSet<ApiCacheEntry> ApiCache => Set<ApiCacheEntry>();
+    public DbSet<Report> Reports => Set<Report>();
+    public DbSet<ModerationLog> ModerationLogs => Set<ModerationLog>();
+    public DbSet<UserList> UserLists => Set<UserList>();
+    public DbSet<UserListItem> UserListItems => Set<UserListItem>();
+    public DbSet<WatchLog> WatchLogs => Set<WatchLog>();
+    public DbSet<UserFollow> UserFollows => Set<UserFollow>();
+    public DbSet<ReviewComment> ReviewComments => Set<ReviewComment>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<ImportJob> ImportJobs => Set<ImportJob>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -37,6 +46,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
         builder.Entity<Review>(e =>
         {
+            // Lo ocultado por moderación no aparece en ningún lado. Admin y dueño usan IgnoreQueryFilters().
+            e.HasQueryFilter(r => !r.IsHidden);
             // Una review por usuario por título (la de la serie o película completa)...
             e.HasIndex(r => new { r.UserId, r.TitleId })
                 .IsUnique()
@@ -59,6 +70,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         {
             e.HasIndex(ep => new { ep.TitleId, ep.SeasonNumber, ep.EpisodeNumber }).IsUnique();
             e.Property(ep => ep.Name).HasMaxLength(300);
+            e.Property(ep => ep.OriginalName).HasMaxLength(300);
             e.Property(ep => ep.StillPath).HasMaxLength(200);
             e.HasOne(ep => ep.Title).WithMany(t => t.Episodes).HasForeignKey(ep => ep.TitleId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -66,6 +78,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         builder.Entity<ReviewLike>(e =>
         {
             e.HasKey(l => new { l.UserId, l.ReviewId });
+            // Mismo filtro que la review: los likes de una review oculta no cuentan.
+            e.HasQueryFilter(l => !l.Review.IsHidden);
             e.HasOne(l => l.User).WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(l => l.Review).WithMany(r => r.Likes).HasForeignKey(l => l.ReviewId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -75,6 +89,86 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasKey(b => new { b.UserId, b.TitleId });
             e.HasOne(b => b.User).WithMany(u => u.Bookmarks).HasForeignKey(b => b.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(b => b.Title).WithMany(t => t.Bookmarks).HasForeignKey(b => b.TitleId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Report>(e =>
+        {
+            e.Property(r => r.Details).HasMaxLength(500);
+            e.Property(r => r.Resolution).HasMaxLength(100);
+            // Una denuncia por usuario por contenido.
+            e.HasIndex(r => new { r.ReporterId, r.TargetType, r.TargetId }).IsUnique();
+            e.HasIndex(r => r.ResolvedAt);
+            e.HasOne(r => r.Reporter).WithMany().HasForeignKey(r => r.ReporterId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.ResolvedById).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<ModerationLog>(e =>
+        {
+            e.Property(l => l.Action).HasMaxLength(50);
+            e.Property(l => l.TargetType).HasMaxLength(30);
+            e.Property(l => l.TargetId).HasMaxLength(100);
+            e.Property(l => l.Details).HasMaxLength(500);
+            e.HasIndex(l => l.CreatedAt);
+            e.HasOne(l => l.Admin).WithMany().HasForeignKey(l => l.AdminId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<UserList>(e =>
+        {
+            e.HasQueryFilter(l => !l.IsHidden);
+            e.Property(l => l.Name).HasMaxLength(100);
+            e.Property(l => l.Description).HasMaxLength(500);
+            e.HasIndex(l => new { l.UserId, l.UpdatedAt });
+            e.HasOne(l => l.User).WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<UserListItem>(e =>
+        {
+            e.HasKey(i => new { i.ListId, i.TitleId });
+            // Mismo filtro que la lista: si la lista está oculta, sus ítems también.
+            e.HasQueryFilter(i => !i.List.IsHidden);
+            e.Property(i => i.Note).HasMaxLength(300);
+            e.HasOne(i => i.List).WithMany(l => l.Items).HasForeignKey(i => i.ListId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(i => i.Title).WithMany().HasForeignKey(i => i.TitleId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<WatchLog>(e =>
+        {
+            e.HasIndex(w => new { w.UserId, w.WatchedOn });
+            e.HasOne(w => w.User).WithMany().HasForeignKey(w => w.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(w => w.Title).WithMany().HasForeignKey(w => w.TitleId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<UserFollow>(e =>
+        {
+            e.HasKey(f => new { f.FollowerId, f.FollowedId });
+            e.HasIndex(f => f.FollowedId);
+            e.HasOne(f => f.Follower).WithMany().HasForeignKey(f => f.FollowerId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(f => f.Followed).WithMany().HasForeignKey(f => f.FollowedId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("CK_UserFollows_NotSelf", "\"FollowerId\" <> \"FollowedId\""));
+        });
+
+        builder.Entity<ReviewComment>(e =>
+        {
+            e.HasQueryFilter(c => !c.IsHidden && !c.Review.IsHidden);
+            e.Property(c => c.Body).HasMaxLength(2000);
+            e.HasIndex(c => new { c.ReviewId, c.CreatedAt });
+            e.HasOne(c => c.Review).WithMany(r => r.Comments).HasForeignKey(c => c.ReviewId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(c => c.User).WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Notification>(e =>
+        {
+            e.HasIndex(n => new { n.UserId, n.ReadAt });
+            e.HasOne(n => n.User).WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(n => n.Actor).WithMany().HasForeignKey(n => n.ActorId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(n => n.Review).WithMany().HasForeignKey(n => n.ReviewId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<ImportJob>(e =>
+        {
+            e.Property(j => j.Error).HasMaxLength(500);
+            e.HasIndex(j => j.Status);
+            e.HasOne(j => j.User).WithMany().HasForeignKey(j => j.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<ApiCacheEntry>(e =>

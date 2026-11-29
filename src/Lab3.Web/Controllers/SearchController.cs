@@ -8,7 +8,7 @@ namespace Lab3.Web.Controllers;
 
 public class SearchController(ICatalogService catalog) : Controller
 {
-    private static readonly string[] Tabs = ["peliculas", "series", "anime"];
+    private static readonly string[] Tabs = ["peliculas", "series", "anime", "personas"];
 
     [HttpGet("/buscar")]
     public async Task<IActionResult> Index(string? q, string? tab, int page = 1, CancellationToken ct = default)
@@ -30,10 +30,11 @@ public class SearchController(ICatalogService catalog) : Controller
             model.Anime = res.Items.Where(i => i.IsAnime).ToList();
             model.Movies = res.Items.Where(i => !i.IsAnime && i.Type == TmdbType.Movie).ToList();
             model.Series = res.Items.Where(i => !i.IsAnime && i.Type == TmdbType.Tv).ToList();
+            model.People = res.People ?? [];
 
             // Si no se eligió pestaña, abrir la primera que tenga resultados.
             if (tab is null)
-                model.Tab = model.Movies.Count > 0 ? "peliculas" : model.Series.Count > 0 ? "series" : model.Anime.Count > 0 ? "anime" : "peliculas";
+                model.Tab = model.Movies.Count > 0 ? "peliculas" : model.Series.Count > 0 ? "series" : model.Anime.Count > 0 ? "anime" : model.People.Count > 0 ? "personas" : "peliculas";
         }
         catch (CatalogUnavailableException ex)
         {

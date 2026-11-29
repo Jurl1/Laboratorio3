@@ -1,0 +1,57 @@
+@model List<ImportJobItem>
+@{
+    ViewData["Title"] = "Importar de IMDb";
+    var running = Model.Any(j => j.Status is ImportStatus.Pendiente or ImportStatus.Procesando);
+}
+@section Head {
+    @if (running)
+    {
+        @* Se actualiza sola mientras importa (sin JS). *@
+        <meta http-equiv="refresh" content="4" />
+    }
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <h1 class="h3 mb-3">Importar tus puntajes de IMDb</h1>
+        <ol class="small text-body-secondary">
+            <li>En IMDb, entrá a <strong>Your ratings</strong> y usá <strong>Export</strong> (te baja un archivo <code>ratings.csv</code>).</li>
+            <li>Subilo acá. Cada título se busca en TMDB por su ID de IMDb y se guarda tu puntaje (sin texto).</li>
+            <li>Si ya puntuaste algo en Lab3, no se pisa. Los episodios sueltos se saltean.</li>
+        </ol>
+
+        <form method="post" action="/cuenta/importar" enctype="multipart/form-data" class="card card-body mb-4" asp-antiforgery="true">
+            <label class="form-label" for="archivo">Archivo CSV de IMDb (hasta 5 MB)</label>
+            <input class="form-control" type="file" id="archivo" name="archivo" accept=".csv,text/csv" required />
+            <button type="submit" class="btn btn-warning mt-3" disabled="@running">Importar</button>
+        </form>
+
+        @if (Model.Count > 0)
+        {
+            <h2 class="h5">Tus importaciones</h2>
+            <ul class="list-unstyled">
+                @foreach (var j in Model)
+                {
+                    <li class="card mb-2">
+                        <div class="card-body py-2 small">
+                            <div class="d-flex flex-wrap gap-2 align-items-center">
+                                <span class="badge @(j.Status switch { ImportStatus.Terminado => "text-bg-success", ImportStatus.Error => "text-bg-danger", _ => "text-bg-warning" })">@j.Status</span>
+                                <span class="text-body-secondary">@Display.Date(j.CreatedAt)</span>
+                                <span class="ms-auto">@j.Processed de @j.Total · <strong>@j.Imported</strong> importados · @j.Skipped salteados</span>
+                            </div>
+                            @if (j.Status is ImportStatus.Pendiente or ImportStatus.Procesando)
+                            {
+                                <div class="rating-bar mt-2"><span class="rating-bar-fill w-pct-@((int)Math.Round(j.Percent / 5.0) * 5)"></span></div>
+                            }
+                            @if (j.Error is not null)
+                            {
+                                <div class="text-danger mt-1">@j.Error</div>
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+        <a class="small" href="/cuenta/perfil">← Volver a mi perfil</a>
+    </div>
+</div>

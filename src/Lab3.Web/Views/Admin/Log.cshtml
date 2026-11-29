@@ -1,0 +1,40 @@
+@model List<AdminLogItem>
+@{
+    ViewData["Title"] = "Registro de moderación";
+}
+
+<h1 class="h3 mb-3">Registro de moderación</h1>
+<partial name="_AdminNav" />
+
+@if (Model.Count == 0)
+{
+    <p class="text-body-secondary">Todavía no hay acciones de moderación.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm small align-middle">
+            <thead>
+                <tr class="text-body-secondary">
+                    <th>Fecha</th>
+                    <th>Admin</th>
+                    <th>Acción</th>
+                    <th>Sobre</th>
+                    <th>Detalle</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var l in Model)
+                {
+                    <tr>
+                        <td class="text-nowrap">@Display.Date(l.CreatedAt)</td>
+                        <td>@l.Admin</td>
+                        <td><span class="badge text-bg-secondary">@l.Action</span></td>
+                        <td>@l.TargetType #@l.TargetId</td>
+                        <td class="text-body-secondary">@l.Details</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

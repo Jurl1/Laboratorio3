@@ -1,0 +1,24 @@
+@model PeoplePageViewModel
+@{
+    ViewData["Title"] = "Personas populares";
+}
+
+<h1 class="h3 mb-4">Personas populares</h1>
+
+<div class="card-grid">
+    @foreach (var p in Model.People)
+    {
+        <partial name="_PersonCard" model="p" />
+    }
+</div>
+
+@if (Model.TotalPages > 1)
+{
+    <nav class="mt-4" aria-label="Páginas">
+        <ul class="pagination justify-content-center">
+            <li class="page-item @(Model.Page <= 1 ? "disabled" : "")"><a class="page-link" href="/personas?pagina=@(Model.Page - 1)">Anterior</a></li>
+            <li class="page-item disabled"><span class="page-link">Página @Model.Page de @Model.TotalPages</span></li>
+            <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")"><a class="page-link" href="/personas?pagina=@(Model.Page + 1)">Siguiente</a></li>
+        </ul>
+    </nav>
+}

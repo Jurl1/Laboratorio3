@@ -1,0 +1,39 @@
+@model CreditsViewModel
+@{
+    var d = Model.Detail;
+    ViewData["Title"] = $"Reparto y equipo · {d.Name}";
+    var url = Display.TitleUrl(d.Type, d.TmdbId);
+}
+
+<nav aria-label="Ubicación" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="@url">@d.Name</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Reparto y equipo</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-4">Reparto y equipo de <a class="link-body-emphasis" href="@url">@d.Name</a></h1>
+
+<div class="row g-4">
+    <section class="col-lg-6">
+        <h2 class="h5 section-title">Reparto <span class="text-body-secondary fs-6">· @Model.Credits.Cast.Count</span></h2>
+        <ul class="list-unstyled credit-list">
+            @foreach (var c in Model.Credits.Cast)
+            {
+                <partial name="_CreditPerson" model="c" />
+            }
+        </ul>
+    </section>
+    <section class="col-lg-6">
+        @foreach (var g in Model.Credits.Crew)
+        {
+            <h2 class="h5 section-title">@g.Department <span class="text-body-secondary fs-6">· @g.Items.Count</span></h2>
+            <ul class="list-unstyled credit-list mb-4">
+                @foreach (var c in g.Items)
+                {
+                    <partial name="_CreditPerson" model="c" />
+                }
+            </ul>
+        }
+    </section>
+</div>

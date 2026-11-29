@@ -7,6 +7,23 @@
     <div class="col-md-8 col-lg-6">
         <h1 class="h3 mb-4">Editar perfil</h1>
 
+        <div class="d-flex align-items-center gap-3 mb-4">
+            <partial name="_Avatar" model='(Model.AvatarUrl, Model.DisplayName, "md")' />
+            <div class="flex-grow-1">
+                <form method="post" action="/cuenta/avatar" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center" asp-antiforgery="true">
+                    <input class="form-control form-control-sm avatar-input" type="file" name="archivo" accept="image/jpeg,image/png,image/webp" aria-label="Foto de perfil" required />
+                    <button class="btn btn-sm btn-outline-warning" type="submit">Subir foto</button>
+                </form>
+                <div class="form-text">JPG, PNG o WebP de hasta 2 MB.</div>
+                @if (Model.AvatarUrl is not null)
+                {
+                    <form method="post" action="/cuenta/avatar/borrar" asp-antiforgery="true">
+                        <button class="btn btn-link btn-sm p-0 link-danger" type="submit">Quitar foto</button>
+                    </form>
+                }
+            </div>
+        </div>
+
         <dl class="row small mb-4">
             <dt class="col-4 text-body-secondary">Usuario</dt>
             <dd class="col-8"><a href="/usuario/@Model.UserName">@Model.UserName</a></dd>
@@ -29,6 +46,15 @@
             <button type="submit" class="btn btn-warning">Guardar</button>
             <a class="btn btn-outline-secondary ms-2" href="/cuenta/contrasena">Cambiar contraseña</a>
         </form>
+
+        <hr class="my-4" />
+        <h2 class="h5">Tus datos</h2>
+        <ul class="small">
+            <li><a href="/cuenta/importar">Importar tus puntajes de IMDb</a> (archivo CSV)</li>
+            <li><a href="/cuenta/exportar">Exportar mis datos</a> (ZIP con CSV de puntajes, reviews, watchlist, listas y diario)</li>
+            <li><a href="/usuario/@Model.UserName/estadisticas">Ver mis estadísticas</a></li>
+            <li><a class="link-danger" href="/cuenta/borrar">Borrar mi cuenta</a></li>
+        </ul>
     </div>
 </div>
 

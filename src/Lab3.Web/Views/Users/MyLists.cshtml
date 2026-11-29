@@ -1,10 +1,13 @@
 @model MyListsViewModel
 @{
-    ViewData["Title"] = "Mis listas";
+    ViewData["Title"] = "Mi watchlist";
     var total = Model.Counts.Values.Sum();
 }
 
-<h1 class="h3 mb-3">Mis listas</h1>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0">Mi watchlist</h1>
+    <span class="small"><a href="/listas">Mis listas personalizadas</a> · <a href="/proximamente">Lo que se viene</a></span>
+</div>
 
 <ul class="nav nav-pills mb-4 flex-wrap gap-1">
     <li class="nav-item">

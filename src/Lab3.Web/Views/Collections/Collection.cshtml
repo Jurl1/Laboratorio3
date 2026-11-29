@@ -1,0 +1,51 @@
+@model CollectionViewModel
+@{
+    var c = Model.Collection;
+    ViewData["Title"] = c.Name;
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var seen = c.Parts.Count(p => Model.Seen.Contains(p.TmdbId));
+}
+
+<section class="title-hero rounded-4 mb-4 @(c.BackdropPath is null ? "no-backdrop" : "")">
+    @if (Display.Image(c.BackdropPath, "w1280") is { } bg)
+    {
+        <img class="title-hero-bg" src="@bg" alt="" aria-hidden="true" />
+    }
+    <div class="title-hero-content p-3 p-md-4 d-flex gap-4 align-items-start">
+        @if (Display.Image(c.PosterPath, "w342") is { } poster)
+        {
+            <img src="@poster" alt="Póster de @c.Name" class="rounded shadow collection-poster d-none d-sm-block" />
+        }
+        <div>
+            <span class="badge text-bg-warning mb-2">Saga</span>
+            <h1 class="display-6 fw-bold">@c.Name</h1>
+            <p class="text-body-secondary">@c.Parts.Count @(c.Parts.Count == 1 ? "película" : "películas")</p>
+            @if (c.Overview is not null)
+            {
+                <p class="season-overview">@c.Overview</p>
+            }
+            @if (signedIn)
+            {
+                <div class="mt-3" data-collection-progress>
+                    <div class="small mb-1">Viste <strong class="text-warning">@seen de @c.Parts.Count</strong></div>
+                    <div class="rating-bar collection-bar"><span class="rating-bar-fill w-pct-@(c.Parts.Count == 0 ? 0 : (int)Math.Round(seen * 100.0 / c.Parts.Count / 5) * 5)"></span></div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<h2 class="h4 section-title">Películas en orden</h2>
+<div class="card-grid">
+    @for (var i = 0; i < c.Parts.Count; i++)
+    {
+        var part = c.Parts[i];
+        <div>
+            <partial name="_TitleCard" model="part" view-data='new ViewDataDictionary(ViewData) { ["Rank"] = i + 1 }' />
+            @if (Model.Seen.Contains(part.TmdbId))
+            {
+                <span class="badge status-visto mt-1">✓ Vista</span>
+            }
+        </div>
+    }
+</div>

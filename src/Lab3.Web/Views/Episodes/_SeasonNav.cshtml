@@ -1,0 +1,52 @@
+@model (TitleDetail Series, int? CurrentSeason, string? CurrentGroupId, List<EpisodeGroupInfo> Groups)
+@* Selector de temporada y de orden alternativo (episode groups), compartido por temporada y grupo. *@
+@{
+    var series = Model.Series;
+    string Label(SeasonSummary s) => s.AirDate is { } d ? $"{s.Name} · {d.Year}" : s.Name;
+}
+
+<div class="d-flex flex-wrap align-items-center gap-3 mb-4 season-nav">
+    @if (series.SeasonList.Count > 8)
+    {
+        @* Muchas temporadas: un select en lugar de pestañas. *@
+        <label class="visually-hidden" for="season-select">Temporada</label>
+        <select id="season-select" class="form-select w-auto" data-nav-select>
+            @foreach (var s in series.SeasonList)
+            {
+                <option value="@Display.SeasonUrl(series.TmdbId, s.Number)" selected="@(s.Number == Model.CurrentSeason)">
+                    @Label(s) (@s.EpisodeCount)
+                </option>
+            }
+        </select>
+    }
+    else if (series.SeasonList.Count > 1 || Model.CurrentGroupId is not null)
+    {
+        <ul class="nav nav-pills flex-wrap gap-1" aria-label="Temporadas">
+            @foreach (var s in series.SeasonList)
+            {
+                var active = s.Number == Model.CurrentSeason;
+                <li class="nav-item">
+                    <a class="nav-link py-1 px-3 @(active ? "active" : "")" href="@Display.SeasonUrl(series.TmdbId, s.Number)"
+                       aria-current="@(active ? "page" : null)" title="@s.EpisodeCount episodios">@Label(s)</a>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (Model.Groups.Count > 0)
+    {
+        <div class="d-flex align-items-center gap-2 ms-lg-auto">
+            <label class="small text-body-secondary text-nowrap" for="group-select">Orden</label>
+            <select id="group-select" class="form-select form-select-sm w-auto" data-nav-select>
+                <option value="@Display.SeasonUrl(series.TmdbId, Model.CurrentSeason ?? series.SeasonList.FirstOrDefault()?.Number ?? 1)"
+                        selected="@(Model.CurrentGroupId is null)">Temporadas de TMDB</option>
+                @foreach (var g in Model.Groups)
+                {
+                    <option value="/titulo/serie/@series.TmdbId/grupo/@g.Id" selected="@(g.Id == Model.CurrentGroupId)">
+                        @g.Name (@g.TypeLabel)
+                    </option>
+                }
+            </select>
+        </div>
+    }
+</div>

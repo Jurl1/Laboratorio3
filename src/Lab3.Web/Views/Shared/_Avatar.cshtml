@@ -1,0 +1,10 @@
+@model (string? AvatarUrl, string Name, string Size)
+@* Foto de perfil subida o, si no hay, las iniciales. Size: "sm" (2.5rem), "md" (4rem) o "xs" (1.75rem). *@
+@if (Model.AvatarUrl is { Length: > 0 } file)
+{
+    <img src="/avatar/@file" alt="" class="avatar avatar-@Model.Size rounded-circle avatar-img" loading="lazy" />
+}
+else
+{
+    <span class="avatar avatar-@Model.Size rounded-circle" aria-hidden="true">@Display.Initials(Model.Name)</span>
+}

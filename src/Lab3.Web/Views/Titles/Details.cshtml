@@ -57,8 +57,8 @@
 
                 <div class="d-flex flex-wrap gap-3 mb-3 scores">
                     <div class="score-box">
-                        <div class="score-value">@(Model.CommunityAverage?.ToString("0.0") ?? "—")</div>
-                        <div class="small text-body-secondary">Comunidad Lab3 · @Model.CommunityCount @(Model.CommunityCount == 1 ? "review" : "reviews")</div>
+                        <div class="score-value" data-community-average>@(Model.CommunityAverage?.ToString("0.0") ?? "—")</div>
+                        <div class="small text-body-secondary">Comunidad Lab3 · <span data-community-count>@Model.CommunityCount</span> <span data-community-word>@(Model.CommunityCount == 1 ? "puntaje" : "puntajes")</span></div>
                     </div>
                     <div class="score-box">
                         <div class="score-value">@(d.VoteAverage > 0 ? d.VoteAverage.ToString("0.0") : "—")</div>
@@ -104,6 +104,21 @@
                         <a class="btn btn-outline-light" href="https://www.imdb.com/title/@d.ImdbId/" target="_blank" rel="noopener noreferrer">Ver en IMDb ↗</a>
                     }
                 </div>
+
+                @if (d.NextEpisode is { } next)
+                {
+                    @* Próximo episodio de la serie (next_episode_to_air de TMDB). *@
+                    <a class="next-episode d-inline-flex align-items-center gap-2 mt-3 small text-decoration-none"
+                       href="@Display.EpisodeUrl(d.TmdbId, next.Season, next.Number)">
+                        <span class="badge text-bg-info">Próximo episodio</span>
+                        <span class="text-body">
+                            @Display.EpisodeCode(next.Season, next.Number) · @next.Name
+                            @if (next.AirDate is { } nd) { <span class="text-body-secondary"> · @Display.LongDate(nd)</span> }
+                        </span>
+                    </a>
+                }
+
+                <partial name="_QuickRating" model="new QuickRatingModel(d.Type.Slug(), d.TmdbId, null, null, Model.MyReview?.Rating, Model.IsReleased, loginUrl)" />
 
                 @if (Model.MyReview is { } mine)
                 {
@@ -155,7 +170,7 @@
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" data-bs-toggle="tab" data-bs-target="#reviews" type="button" role="tab" aria-controls="reviews" aria-selected="false">
-                    Reviews <span class="badge text-bg-secondary">@Model.CommunityCount</span>
+                    Reviews <span class="badge text-bg-secondary">@Model.ReviewCount</span>
                 </button>
             </li>
             <li class="nav-item" role="presentation">
@@ -169,6 +184,22 @@
                 <h2 class="h5">Sinopsis</h2>
                 <p>@(d.Overview ?? "No hay sinopsis en español para este título.")</p>
 
+                @if (d.Facts?.Collection is { } saga)
+                {
+                    <a class="collection-callout d-flex align-items-center gap-3 p-3 rounded-3 mb-3 text-decoration-none" href="/coleccion/@saga.Id">
+                        @if (Display.Image(saga.PosterPath, "w92") is { } sp)
+                        {
+                            <img src="@sp" alt="" class="rounded mini-poster" loading="lazy" />
+                        }
+                        <span>
+                            <span class="d-block small text-body-secondary">Parte de la saga</span>
+                            <span class="d-block fw-semibold text-body">@saga.Name</span>
+                            <span class="small link-warning">Ver todas las películas en orden →</span>
+                        </span>
+                    </a>
+                }
+                <p class="small"><a href="@url/imagenes">Ver la galería de imágenes →</a></p>
+
                 @if (d.TrailerKey is not null)
                 {
                     <h2 class="h5 mt-4">Trailer</h2>
@@ -181,11 +212,13 @@
 
                 @if (d.Cast.Count > 0)
                 {
-                    <h2 class="h5 mt-4">Reparto</h2>
+                    <h2 class="h5 mt-4 d-flex align-items-baseline gap-3">
+                        Reparto <a class="fs-6 fw-normal" href="@url/reparto">Reparto y equipo completos →</a>
+                    </h2>
                     <div class="cast-row mb-4">
                         @foreach (var c in d.Cast)
                         {
-                            <div class="cast-item text-center small">
+                            <a class="cast-item text-center small text-decoration-none text-body" href="@(c.Id is { } pid ? $"/persona/{pid}" : null)">
                                 @if (Display.Image(c.ProfilePath, "w185") is { } photo)
                                 {
                                     <img src="@photo" alt="@c.Name" class="rounded cast-photo" loading="lazy" />
@@ -199,13 +232,42 @@
                                 {
                                     <div class="text-body-secondary">@c.Character</div>
                                 }
-                            </div>
+                            </a>
+                        }
+                    </div>
+                }
+                @if (d.Facts is { Keywords.Count: > 0 } facts)
+                {
+                    <h2 class="h6 mt-2 text-body-secondary">Palabras clave</h2>
+                    <div class="d-flex flex-wrap gap-1 mb-3">
+                        @foreach (var k in facts.Keywords)
+                        {
+                            <a class="badge text-bg-secondary text-decoration-none fw-normal" href="/explorar?tipo=@(d.Type == TmdbType.Movie ? "pelicula" : "serie")&keyword=@k.Id">@k.Name</a>
                         }
                     </div>
                 }
             </div>
 
             <div class="tab-pane fade" id="reviews" role="tabpanel">
+                @{
+                    string ReviewsUrl(string sort, bool hide, int page) =>
+                        url + $"?orden={sort}" + (hide ? "&sinSpoilers=true" : "") + (page > 1 ? $"&rpagina={page}" : "") + "#reviews";
+                    var sortLabels = new (string Key, string Label)[] { ("utiles", "Más útiles"), ("recientes", "Más recientes"), ("alto", "Puntaje más alto"), ("bajo", "Puntaje más bajo") };
+                }
+                @if (Model.ReviewCount > 0 || Model.HideSpoilers)
+                {
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3 small review-tools">
+                        <span class="text-body-secondary">Ordenar:</span>
+                        @foreach (var (key, label) in sortLabels)
+                        {
+                            <a class="badge text-decoration-none @(Model.ReviewSort == key ? "text-bg-warning" : "text-bg-secondary")"
+                               href="@ReviewsUrl(key, Model.HideSpoilers, 1)">@label</a>
+                        }
+                        <a class="ms-auto" href="@ReviewsUrl(Model.ReviewSort, !Model.HideSpoilers, 1)">
+                            @(Model.HideSpoilers ? "Mostrar las que tienen spoilers" : "Ocultar las que tienen spoilers")
+                        </a>
+                    </div>
+                }
                 @if (Model.Reviews.Count == 0 && !Model.IsReleased)
                 {
                     <p class="text-body-secondary">Las reviews se habilitan cuando se estrene.</p>
@@ -222,6 +284,20 @@
                     {
                         <partial name="_ReviewCard" model="r" />
                     }
+                    @if (Model.ReviewPages > 1)
+                    {
+                        <nav aria-label="Páginas de reviews">
+                            <ul class="pagination pagination-sm justify-content-center">
+                                <li class="page-item @(Model.ReviewPage <= 1 ? "disabled" : "")">
+                                    <a class="page-link" href="@ReviewsUrl(Model.ReviewSort, Model.HideSpoilers, Model.ReviewPage - 1)">Anterior</a>
+                                </li>
+                                <li class="page-item disabled"><span class="page-link">@Model.ReviewPage de @Model.ReviewPages</span></li>
+                                <li class="page-item @(Model.ReviewPage >= Model.ReviewPages ? "disabled" : "")">
+                                    <a class="page-link" href="@ReviewsUrl(Model.ReviewSort, Model.HideSpoilers, Model.ReviewPage + 1)">Siguiente</a>
+                                </li>
+                            </ul>
+                        </nav>
+                    }
                 }
             </div>
 
@@ -232,6 +308,104 @@
     </div>
 
     <aside class="col-lg-4">
+        @if (signedIn)
+        {
+            <div class="card mb-4 my-actions">
+                <div class="card-body">
+                    <h2 class="h6 mb-3">Tus listas y diario</h2>
+                    <form method="post" action="/listas/agregar" class="mb-3" asp-antiforgery="true">
+                        <input type="hidden" name="Tipo" value="@d.Type.Slug()" />
+                        <input type="hidden" name="TmdbId" value="@d.TmdbId" />
+                        <label class="form-label small" for="add-list">Agregar a una lista</label>
+                        <div class="input-group input-group-sm">
+                            <select class="form-select" id="add-list" name="ListId">
+                                @foreach (var (lid, lname) in Model.MyLists)
+                                {
+                                    <option value="@lid">@lname</option>
+                                }
+                                <option value="" selected="@(Model.MyLists.Count == 0)">＋ Nueva lista…</option>
+                            </select>
+                            <button class="btn btn-outline-warning" type="submit">Agregar</button>
+                        </div>
+                        <input class="form-control form-control-sm mt-1" name="NewListName" maxlength="100"
+                               placeholder="Nombre de la nueva lista (si elegiste “Nueva lista”)" aria-label="Nombre de la nueva lista" />
+                    </form>
+                    @if (Model.IsReleased)
+                    {
+                        <form method="post" action="/diario" asp-antiforgery="true">
+                            <input type="hidden" name="tipo" value="@d.Type.Slug()" />
+                            <input type="hidden" name="tmdbId" value="@d.TmdbId" />
+                            <label class="form-label small" for="watched-on">Lo vi el…</label>
+                            <div class="input-group input-group-sm">
+                                <input class="form-control" type="date" id="watched-on" name="fecha" value="@Display.Today(TimeProvider.System).ToString("yyyy-MM-dd")" max="@Display.Today(TimeProvider.System).ToString("yyyy-MM-dd")" />
+                                <button class="btn btn-outline-warning" type="submit">Anotar</button>
+                            </div>
+                            <div class="form-check mt-1">
+                                <input class="form-check-input" type="checkbox" id="rewatch" name="reVisto" value="true" />
+                                <label class="form-check-label small" for="rewatch">La volví a ver</label>
+                            </div>
+                        </form>
+                    }
+                    <div class="small mt-2"><a href="/listas">Mis listas</a> · <a href="/diario">Mi diario</a></div>
+                </div>
+            </div>
+        }
+        <partial name="_RatingDistribution" model="Model.Summary" />
+        @if (d.Facts is { } f)
+        {
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h2 class="h6 mb-3">Ficha técnica</h2>
+                    <dl class="row small mb-0 facts">
+                        @if (f.Certification is not null)
+                        {
+                            <dt class="col-5 text-body-secondary">Clasificación</dt>
+                            <dd class="col-7"><span class="badge border border-secondary-subtle text-body">@f.Certification</span></dd>
+                        }
+                        @if (f.Status is not null)
+                        {
+                            <dt class="col-5 text-body-secondary">Estado</dt>
+                            <dd class="col-7">@f.Status</dd>
+                        }
+                        @if (d.ReleaseDate is { } rd)
+                        {
+                            <dt class="col-5 text-body-secondary">@(d.Type == TmdbType.Movie ? "Estreno" : "Primera emisión")</dt>
+                            <dd class="col-7">@Display.LongDate(rd)</dd>
+                        }
+                        @if (f.Creators.Count > 0)
+                        {
+                            <dt class="col-5 text-body-secondary">Creación</dt>
+                            <dd class="col-7">@string.Join(", ", f.Creators)</dd>
+                        }
+                        @if (f.Companies.Count > 0)
+                        {
+                            <dt class="col-5 text-body-secondary">@(d.Type == TmdbType.Movie ? "Productoras" : "Cadenas")</dt>
+                            <dd class="col-7">@string.Join(", ", f.Companies)</dd>
+                        }
+                        @if (f.Countries.Count > 0)
+                        {
+                            <dt class="col-5 text-body-secondary">@(f.Countries.Count == 1 ? "País" : "Países")</dt>
+                            <dd class="col-7">@string.Join(", ", f.Countries)</dd>
+                        }
+                        @if (f.Languages.Count > 0)
+                        {
+                            <dt class="col-5 text-body-secondary">Idiomas</dt>
+                            <dd class="col-7">@string.Join(", ", f.Languages)</dd>
+                        }
+                        @if (f.Budget is { } budget)
+                        {
+                            <dt class="col-5 text-body-secondary">Presupuesto</dt>
+                            <dd class="col-7">@Lab3.Web.Services.Catalog.FactsMapper.Money(budget)</dd>
+                        }
+                        @if (f.Revenue is { } revenue)
+                        {
+                            <dt class="col-5 text-body-secondary">Recaudación</dt>
+                            <dd class="col-7">@Lab3.Web.Services.Catalog.FactsMapper.Money(revenue)</dd>
+                        }
+                    </dl>
+                </div>
+            </div>
+        }
         <div class="card mb-4">
             <div class="card-body">
                 <h2 class="h5">Dónde ver en Argentina</h2>

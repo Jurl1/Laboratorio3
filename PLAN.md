@@ -275,6 +275,8 @@ Bookmark y like se hacen con `fetch` a endpoints `POST /api/bookmarks` y `POST /
 | 7 | Pulido | Diseño responsive, página "Acerca de" con atribuciones, mensajes de error amigables. |
 | 8 | Hardening y entrega | Checklist de la sección 8, backup probado, README con instrucciones de deploy, datos de demo cargados. |
 
+Las fases 9 a 18 (features tipo IMDb: explorar, personas, listas, social, moderación) están en [`PLAN-2.md`](PLAN-2.md).
+
 Hacer la fase 0 primero es a propósito. Los problemas de red y tunnel aparecen temprano y no el día de la entrega.
 
 ---

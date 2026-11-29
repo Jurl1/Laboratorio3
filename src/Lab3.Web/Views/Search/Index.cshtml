@@ -6,6 +6,7 @@
         ("peliculas", "Películas", Model.Movies.Count),
         ("series", "Series", Model.Series.Count),
         ("anime", "Anime", Model.Anime.Count),
+        ("personas", "Personas", Model.People.Count),
     };
     string Url(string tab, int page) => $"/buscar?q={Uri.EscapeDataString(Model.Query)}&tab={tab}" + (page > 1 ? $"&page={page}" : "");
 }
@@ -45,7 +46,23 @@ else if (Model.Query.Length > 0)
         }
     </ul>
 
-    @if (Model.Current.Count == 0)
+    @if (Model.Tab == "personas")
+    {
+        @if (Model.People.Count == 0)
+        {
+            <p class="text-body-secondary">No hay personas con ese nombre en esta página.</p>
+        }
+        else
+        {
+            <div class="card-grid">
+                @foreach (var p in Model.People)
+                {
+                    <partial name="_PersonCard" model="p" />
+                }
+            </div>
+        }
+    }
+    else if (Model.Current.Count == 0)
     {
         <p class="text-body-secondary">No hay resultados en esta pestaña@(Model.TotalPages > 1 ? " en esta página" : "").</p>
     }

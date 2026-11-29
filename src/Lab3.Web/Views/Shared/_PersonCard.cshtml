@@ -1,0 +1,24 @@
+@model PersonCard
+<a class="title-card text-decoration-none" href="/persona/@Model.Id">
+    <div class="poster rounded">
+        @if (Display.Image(Model.ProfilePath, "w185") is { } photo)
+        {
+            <img src="@photo" alt="@Model.Name" loading="lazy" />
+        }
+        else
+        {
+            <div class="poster-placeholder fs-3">@Display.Initials(Model.Name)</div>
+        }
+    </div>
+    <div class="mt-2 small">
+        <div class="text-body fw-semibold text-truncate" title="@Model.Name">@Model.Name</div>
+        @if (Model.Department is not null)
+        {
+            <div class="text-body-secondary">@Model.Department</div>
+        }
+        @if (Model.KnownFor is not null)
+        {
+            <div class="text-body-secondary text-truncate" title="@Model.KnownFor">@Model.KnownFor</div>
+        }
+    </div>
+</a>

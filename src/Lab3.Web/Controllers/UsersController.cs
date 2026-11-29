@@ -23,11 +23,16 @@ public class UsersController(AppDbContext db) : Controller
         {
             UserName = user.UserName!,
             DisplayName = user.DisplayName,
+            AvatarUrl = user.AvatarUrl,
             Bio = user.Bio,
             CreatedAt = user.CreatedAt,
             IsMe = me == user.Id,
+            RatingCount = await db.Reviews.CountAsync(r => r.UserId == user.Id, ct),
+            Followers = await db.UserFollows.CountAsync(f => f.FollowedId == user.Id, ct),
+            Following = await db.UserFollows.CountAsync(f => f.FollowerId == user.Id, ct),
+            IAmFollowing = me is not null && await db.UserFollows.AnyAsync(f => f.FollowerId == me && f.FollowedId == user.Id, ct),
             Reviews = await db.Reviews
-                .Where(r => r.UserId == user.Id)
+                .Where(r => r.UserId == user.Id && r.Body != "")
                 .OrderByDescending(r => r.CreatedAt)
                 .ToItems(me)
                 .ToListAsync(ct),

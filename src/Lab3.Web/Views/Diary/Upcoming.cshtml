@@ -1,0 +1,63 @@
+@model List<UpcomingItem>
+@{
+    ViewData["Title"] = "Lo que se viene";
+    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+}
+
+<h1 class="h3 mb-2">Lo que se viene</h1>
+<p class="text-body-secondary small">
+    Próximos episodios de las series que estás viendo y estrenos de las películas que tenés pendientes.
+    Se arma con tu <a href="/mis-listas">watchlist</a>.
+</p>
+
+@if (ViewData["CatalogError"] is string err)
+{
+    <div class="alert alert-warning small">@err</div>
+}
+
+@if (Model.Count == 0)
+{
+    <p class="text-body-secondary">No hay nada próximo. Marcá series como “Viendo” o películas sin estrenar como “Pendiente”.</p>
+}
+else
+{
+    <ul class="list-unstyled">
+        @foreach (var i in Model)
+        {
+            var days = i.Date is { } d ? d.DayNumber - today.DayNumber : (int?)null;
+            <li class="d-flex align-items-center gap-3 py-2 diary-row">
+                <span class="diary-day text-center">
+                    @if (i.Date is { } date)
+                    {
+                        <span class="d-block fs-5 fw-bold lh-1">@date.Day</span>
+                        <span class="small text-body-secondary">@date.ToString("MMM yyyy")</span>
+                    }
+                    else
+                    {
+                        <span class="small text-body-secondary">Sin fecha</span>
+                    }
+                </span>
+                <a href="@i.Url" class="flex-shrink-0">
+                    @if (Display.Image(i.PosterPath, "w92") is { } p)
+                    {
+                        <img src="@p" alt="" class="rounded mini-poster" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="rounded mini-poster poster-placeholder small">@i.Name</span>
+                    }
+                </a>
+                <div class="min-w-0">
+                    <a class="fw-semibold link-body-emphasis" href="@i.Url">@i.Name</a>
+                    <div class="small text-body-secondary">@i.What</div>
+                    @if (days is { } n)
+                    {
+                        <span class="badge @(n <= 7 ? "text-bg-warning" : "text-bg-secondary")">
+                            @(n < 0 ? "Ya salió" : n == 0 ? "¡Hoy!" : n == 1 ? "Mañana" : $"En {n} días")
+                        </span>
+                    }
+                </div>
+            </li>
+        }
+    </ul>
+}

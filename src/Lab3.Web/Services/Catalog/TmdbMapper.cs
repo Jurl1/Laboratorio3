@@ -5,7 +5,7 @@ using Lab3.Web.Services.Tmdb;
 namespace Lab3.Web.Services.Catalog;
 
 /// <summary>Convierte respuestas crudas de TMDB a los DTOs del sitio.</summary>
-public static class TmdbMapper
+public static partial class TmdbMapper
 {
     private const int AnimationGenre = 16;
     private const int AnimeKeyword = 210024;
@@ -72,14 +72,17 @@ public static class TmdbMapper
             item.VoteCount,
             IsAnimeDetail(item),
             item.Credits?.Cast.OrderBy(c => c.Order).Take(12)
-                .Select(c => new CastMember(c.Name, NullIfEmpty(c.Character), c.ProfilePath)).ToList() ?? [],
+                .Select(c => new CastMember(c.Name, NullIfEmpty(c.Character), c.ProfilePath, c.Id > 0 ? c.Id : null)).ToList() ?? [],
             providers is null ? null : new WatchProviders(
                 providers.Link,
                 MapProviders(providers.Flatrate),
                 MapProviders(providers.Rent),
                 MapProviders(providers.Buy)),
             Related(item, type),
-            type == TmdbType.Tv ? Seasons(item) : []);
+            type == TmdbType.Tv ? Seasons(item) : [],
+            NullIfEmpty(item.OriginalLanguage),
+            item.NextEpisodeToAir is { } next ? ToEpisode(next, null, null) : null,
+            FactsMapper.ToFacts(item, type, watchRegion));
     }
 
     /// <summary>Temporadas en orden; los "Especiales" (temporada 0) al final.</summary>
@@ -95,26 +98,115 @@ public static class TmdbMapper
                 s.PosterPath))
             .ToList() ?? [];
 
-    public static SeasonDetail ToSeason(TmdbSeason s, int tvId) => new(
-        tvId,
-        s.SeasonNumber,
-        NullIfEmpty(s.Name) ?? SeasonName(s.SeasonNumber),
-        NullIfEmpty(s.Overview),
-        DateOf(s.AirDate),
-        s.PosterPath,
-        s.Episodes
-            .OrderBy(e => e.EpisodeNumber)
-            .Select(e => new EpisodeSummary(
-                e.SeasonNumber,
-                e.EpisodeNumber,
-                NullIfEmpty(e.Name) ?? $"Episodio {e.EpisodeNumber}",
-                NullIfEmpty(e.Overview),
-                DateOf(e.AirDate),
-                e.StillPath,
-                e.Runtime is > 0 ? e.Runtime : null,
-                Math.Round(e.VoteAverage, 1),
-                e.VoteCount))
+    /// <summary>
+    /// Arma la temporada combinando idiomas:
+    /// <paramref name="s"/> en español, <paramref name="english"/> de respaldo para nombres genéricos
+    /// ("Episodio 3") o sinopsis vacías, y <paramref name="original"/> para el subtítulo.
+    /// </summary>
+    public static SeasonDetail ToSeason(TmdbSeason s, int tvId, TmdbSeason? english = null, TmdbSeason? original = null)
+    {
+        var en = Index(english?.Episodes);
+        var orig = Index(original?.Episodes);
+        return new SeasonDetail(
+            tvId,
+            s.SeasonNumber,
+            NullIfEmpty(s.Name) ?? SeasonName(s.SeasonNumber),
+            NullIfEmpty(s.Overview) ?? NullIfEmpty(english?.Overview),
+            DateOf(s.AirDate),
+            s.PosterPath,
+            s.Episodes
+                .OrderBy(e => e.EpisodeNumber)
+                .Select(e => ToEpisode(e, en.GetValueOrDefault((e.SeasonNumber, e.EpisodeNumber)), orig.GetValueOrDefault((e.SeasonNumber, e.EpisodeNumber))))
+                .ToList());
+    }
+
+    /// <summary>Un episodio con título en español (o inglés) y subtítulo en el idioma original.</summary>
+    public static EpisodeSummary ToEpisode(TmdbEpisode es, TmdbEpisode? en, TmdbEpisode? orig)
+    {
+        var name = Meaningful(es.Name) ?? Meaningful(en?.Name) ?? $"Episodio {es.EpisodeNumber}";
+        var originalName = Meaningful(orig?.Name);
+        if (originalName is not null && string.Equals(originalName, name, StringComparison.OrdinalIgnoreCase))
+            originalName = null;
+
+        return new EpisodeSummary(
+            es.SeasonNumber,
+            es.EpisodeNumber,
+            name,
+            NullIfEmpty(es.Overview) ?? NullIfEmpty(en?.Overview),
+            DateOf(es.AirDate),
+            NullIfEmpty(es.StillPath) ?? NullIfEmpty(en?.StillPath),
+            es.Runtime is > 0 ? es.Runtime : null,
+            Math.Round(es.VoteAverage, 1),
+            es.VoteCount,
+            originalName);
+    }
+
+    /// <summary>True si algún episodio necesita el respaldo en inglés (nombre genérico o sin sinopsis).</summary>
+    public static bool NeedsEnglish(TmdbSeason s) =>
+        s.Episodes.Any(e => Meaningful(e.Name) is null || string.IsNullOrWhiteSpace(e.Overview));
+
+    /// <summary>"Episodio 12", "Episode 12", "Capítulo 12" o vacío no cuentan como nombre real.</summary>
+    public static bool IsGenericName(string? name) =>
+        string.IsNullOrWhiteSpace(name) || GenericName().IsMatch(name.Trim());
+
+    private static string? Meaningful(string? name) => IsGenericName(name) ? null : name!.Trim();
+
+    private static Dictionary<(int, int), TmdbEpisode> Index(IEnumerable<TmdbEpisode>? episodes) =>
+        episodes?.GroupBy(e => (e.SeasonNumber, e.EpisodeNumber)).ToDictionary(g => g.Key, g => g.First()) ?? [];
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(Episodio|Episode|Capítulo|Capitulo|Épisode|Folge|Episodio n\.?º?)\s*#?\d+$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex GenericName();
+
+    public static EpisodeCredits ToCredits(TmdbEpisode e) => new(
+        e.Crew?.Where(c => c.Job == "Director").Select(c => c.Name).Distinct().ToList() ?? [],
+        e.Crew?.Where(c => c.Job is "Writer" or "Screenplay" or "Teleplay" or "Story").Select(c => c.Name).Distinct().ToList() ?? [],
+        e.GuestStars?.OrderBy(g => g.Order).Take(12).Select(g => new CastMember(g.Name, NullIfEmpty(g.Character), g.ProfilePath, g.Id > 0 ? g.Id : null)).ToList() ?? []);
+
+    public static EpisodeGroupInfo ToGroupInfo(TmdbEpisodeGroupInfo g) =>
+        new(g.Id, g.Name, NullIfEmpty(g.Description), GroupTypeLabel(g.Type), g.GroupCount, g.EpisodeCount);
+
+    public static EpisodeGroupDetail ToGroup(TmdbEpisodeGroup g, TmdbEpisodeGroup? english = null, TmdbEpisodeGroup? original = null)
+    {
+        var en = Index(english?.Groups.SelectMany(p => p.Episodes));
+        var orig = Index(original?.Groups.SelectMany(p => p.Episodes));
+        return new EpisodeGroupDetail(
+            g.Id,
+            g.Name,
+            NullIfEmpty(g.Description),
+            g.Groups.OrderBy(p => p.Order).Select(p => new EpisodeGroupPart(
+                p.Name,
+                p.Order,
+                p.Episodes.Select(e => ToEpisode(e, en.GetValueOrDefault((e.SeasonNumber, e.EpisodeNumber)), orig.GetValueOrDefault((e.SeasonNumber, e.EpisodeNumber)))).ToList()))
             .ToList());
+    }
+
+    /// <summary>Tipos de episode group de TMDB.</summary>
+    public static string GroupTypeLabel(int type) => type switch
+    {
+        1 => "Fecha de emisión",
+        2 => "Absoluto",
+        3 => "DVD",
+        4 => "Digital",
+        5 => "Arcos",
+        6 => "Producción",
+        7 => "TV",
+        _ => "Otro",
+    };
+
+    /// <summary>Código de idioma de TMDB para el idioma original ("ja" → "ja-JP"). Null si es español.</summary>
+    public static string? OriginalLanguageCode(string? iso639) => iso639 switch
+    {
+        null or "" or "es" => null,
+        "en" => "en-US",
+        "ja" => "ja-JP",
+        "ko" => "ko-KR",
+        "zh" => "zh-CN",
+        "pt" => "pt-BR",
+        "fr" => "fr-FR",
+        "de" => "de-DE",
+        "it" => "it-IT",
+        _ => iso639,
+    };
 
     public static string SeasonName(int number) => number == 0 ? "Especiales" : $"Temporada {number}";
 

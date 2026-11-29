@@ -302,7 +302,7 @@ public class ReviewAndListTests
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         var html = await res.Content.ReadAsStringAsync();
         Assert.Contains("El puntaje va de 1 a 10", html);
-        Assert.Contains("Entre 10 y 5000 caracteres", html);
+        Assert.Contains("que tenga al menos 10 caracteres", html);
         Assert.Equal(0, app.WithDb(db => db.Reviews.Count()));
     }
 

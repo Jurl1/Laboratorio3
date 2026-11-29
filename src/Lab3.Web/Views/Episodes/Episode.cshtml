@@ -9,6 +9,8 @@
     var loginUrl = "/cuenta/login?returnUrl=" + Uri.EscapeDataString(url);
     var seriesUrl = Display.TitleUrl(TmdbType.Tv, series.TmdbId);
     var still = Display.Image(e.StillPath, "w780");
+    // Reemplazo si TMDB no tiene imagen del episodio.
+    var fallback = still is null ? Display.Image(series.BackdropPath, "w780") ?? Display.Image(Model.Season.PosterPath ?? series.PosterPath, "w500") : null;
 }
 
 <nav aria-label="Ubicación" class="mb-3">
@@ -32,6 +34,10 @@
                     {
                         <img src="@still" alt="Imagen de @e.Name" />
                     }
+                    else if (fallback is not null)
+                    {
+                        <img src="@fallback" alt="" class="is-fallback" />
+                    }
                     else
                     {
                         <div class="poster-placeholder">@code</div>
@@ -44,6 +50,10 @@
                     <a class="badge text-bg-secondary text-decoration-none" href="@seriesUrl">@series.Name</a>
                 </div>
                 <h1 class="h2 fw-bold mb-1">@e.Name</h1>
+                @if (e.OriginalName is not null)
+                {
+                    <p class="episode-original fs-5 mb-1" lang="@series.OriginalLanguage">@e.OriginalName</p>
+                }
                 <p class="text-body-secondary small mb-3">
                     @if (e.AirDate is { } d) { <span>@Display.LongDate(d)</span> }
                     @if (e.RuntimeMinutes is { } rt) { <span> · @rt min</span> }
@@ -51,8 +61,8 @@
 
                 <div class="d-flex flex-wrap gap-3 mb-3 scores">
                     <div class="score-box">
-                        <div class="score-value">@(Model.CommunityAverage?.ToString("0.0") ?? "—")</div>
-                        <div class="small text-body-secondary">Comunidad Lab3 · @Model.CommunityCount @(Model.CommunityCount == 1 ? "review" : "reviews")</div>
+                        <div class="score-value" data-community-average>@(Model.CommunityAverage?.ToString("0.0") ?? "—")</div>
+                        <div class="small text-body-secondary">Comunidad Lab3 · <span data-community-count>@Model.CommunityCount</span> <span data-community-word>@(Model.CommunityCount == 1 ? "puntaje" : "puntajes")</span></div>
                     </div>
                     <div class="score-box">
                         <div class="score-value">@(e.VoteAverage > 0 ? e.VoteAverage.ToString("0.0") : "—")</div>
@@ -76,6 +86,8 @@
                         <a class="btn btn-outline-warning" href="@url/review">✎ Editar mi review</a>
                     }
                 </div>
+
+                <partial name="_QuickRating" model='new QuickRatingModel("serie", series.TmdbId, e.Season, e.Number, Model.MyReview?.Rating, Model.IsReleased, loginUrl)' />
 
                 @if (Model.MyReview is { } mine)
                 {
@@ -113,8 +125,48 @@
             <p class="mb-4">@e.Overview</p>
         }
 
+        @if (Model.Credits is { } credits && (credits.Directors.Count > 0 || credits.Writers.Count > 0 || credits.GuestStars.Count > 0))
+        {
+            <dl class="row small mb-3 episode-crew">
+                @if (credits.Directors.Count > 0)
+                {
+                    <dt class="col-sm-3 text-body-secondary">Dirección</dt>
+                    <dd class="col-sm-9">@string.Join(", ", credits.Directors)</dd>
+                }
+                @if (credits.Writers.Count > 0)
+                {
+                    <dt class="col-sm-3 text-body-secondary">Guion</dt>
+                    <dd class="col-sm-9">@string.Join(", ", credits.Writers)</dd>
+                }
+            </dl>
+            @if (credits.GuestStars.Count > 0)
+            {
+                <h2 class="h5">Invitados</h2>
+                <div class="cast-row mb-4">
+                    @foreach (var g in credits.GuestStars)
+                    {
+                        <a class="cast-item text-center small text-decoration-none text-body" href="@(g.Id is { } pid ? $"/persona/{pid}" : null)">
+                            @if (Display.Image(g.ProfilePath, "w185") is { } photo)
+                            {
+                                <img src="@photo" alt="@g.Name" class="rounded cast-photo" loading="lazy" />
+                            }
+                            else
+                            {
+                                <div class="rounded cast-photo poster-placeholder">@Display.Initials(g.Name)</div>
+                            }
+                            <div class="fw-semibold mt-1">@g.Name</div>
+                            @if (g.Character is not null)
+                            {
+                                <div class="text-body-secondary">@g.Character</div>
+                            }
+                        </a>
+                    }
+                </div>
+            }
+        }
+
         <h2 class="h5" id="reviews">
-            Reviews del episodio <span class="badge text-bg-secondary">@Model.CommunityCount</span>
+            Reviews del episodio <span class="badge text-bg-secondary">@Model.Reviews.Count</span>
         </h2>
         @if (Model.Reviews.Count == 0)
         {
@@ -139,11 +191,19 @@
     </div>
 
     <aside class="col-lg-4">
+        <partial name="_RatingDistribution" model="Model.Summary" />
         <div class="card">
             <div class="card-body">
                 <h2 class="h6 mb-3">@Model.Season.Name</h2>
-                <ol class="list-unstyled small mb-0 season-mini-list">
-                    @foreach (var other in Model.Season.Episodes)
+                @{
+                    // Solo los episodios cercanos: hay temporadas con más de mil.
+                    var all = Model.Season.Episodes;
+                    var at = all.FindIndex(x => x.Number == e.Number);
+                    var start = Math.Max(0, at - 7);
+                    var nearby = all.Skip(start).Take(15).ToList();
+                }
+                <ol class="list-unstyled small mb-2 season-mini-list">
+                    @foreach (var other in nearby)
                     {
                         var isCurrent = other.Number == e.Number;
                         <li class="@(isCurrent ? "fw-semibold" : "")">
@@ -158,6 +218,13 @@
                         </li>
                     }
                 </ol>
+                @if (all.Count > nearby.Count)
+                {
+                    var page = at / 50 + 1;
+                    <a class="small" href="@Display.SeasonUrl(series.TmdbId, e.Season)@(page > 1 ? $"?pagina={page}" : "")">
+                        Ver los @all.Count episodios →
+                    </a>
+                }
             </div>
         </div>
     </aside>

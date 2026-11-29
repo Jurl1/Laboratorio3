@@ -22,6 +22,8 @@ public sealed class LabFactory : WebApplicationFactory<Program>
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
 
     public FakeTmdb Tmdb { get; } = new();
+    /// <summary>Carpeta temporal para los avatares de este test (se borra al terminar).</summary>
+    public string AvatarDir { get; } = Path.Combine(Path.GetTempPath(), "lab3-tests-" + Guid.NewGuid().ToString("N"));
     public FakeYouTube YouTube { get; } = new();
 
     public LabFactory()
@@ -34,6 +36,9 @@ public sealed class LabFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", "Host=no-se-usa");
         builder.UseSetting("RateLimit:AuthPerMinute", "1000");
+        builder.UseSetting("RateLimit:SocialPerMinute", "1000");
+        builder.UseSetting("Avatars:Path", AvatarDir);
+        Lab3.Web.Services.ImdbImportWorker.Delay = TimeSpan.Zero;
 
         builder.ConfigureServices(services =>
         {
@@ -45,6 +50,12 @@ public sealed class LabFactory : WebApplicationFactory<Program>
             services.AddSingleton<ITmdbClient>(Tmdb);
             services.RemoveAll<IYouTubeClient>();
             services.AddSingleton<IYouTubeClient>(YouTube);
+
+            // El worker de importación usa la misma conexión SQLite en paralelo (no es thread-safe):
+            // en los tests se procesa a mano con ImdbImportWorker.ProcessAsync.
+            foreach (var hosted in services.Where(d => d.ImplementationType == typeof(Lab3.Web.Services.ImdbImportWorker)
+                                                       || d.ImplementationType == typeof(Lab3.Web.Services.CacheCleanup)).ToList())
+                services.Remove(hosted);
         });
     }
 
@@ -65,7 +76,11 @@ public sealed class LabFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing) _connection.Dispose();
+        if (disposing)
+        {
+            _connection.Dispose();
+            if (Directory.Exists(AvatarDir)) Directory.Delete(AvatarDir, recursive: true);
+        }
     }
 }
 

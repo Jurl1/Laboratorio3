@@ -1,0 +1,229 @@
+@model ExploreViewModel
+@{
+    var q = Model.Query;
+    ViewData["Title"] = Model.Heading;
+    string KindUrl(string tipo) => $"/explorar?tipo={tipo}";
+    string ListUrl(string key) => $"/explorar?tipo={q.KindSlug}&lista={key}";
+    string PageUrl(int p) => "/explorar?" + q.ToQueryString(p);
+    var kinds = new[] { ("pelicula", "Películas"), ("serie", "Series"), ("anime", "Anime") };
+    var sorts = new (string Key, string Label)[]
+    {
+        ("popularidad", "Popularidad"), ("puntaje", "Puntaje"), ("estreno", "Más recientes"), ("votos", "Más votadas"),
+        ("recaudacion", "Recaudación"), ("titulo", "Título (A-Z)"),
+    };
+    var languages = new Dictionary<string, string>
+    {
+        ["es"] = "Español", ["en"] = "Inglés", ["ja"] = "Japonés", ["ko"] = "Coreano", ["fr"] = "Francés",
+        ["it"] = "Italiano", ["de"] = "Alemán", ["pt"] = "Portugués", ["zh"] = "Chino", ["hi"] = "Hindi",
+    };
+    var decades = new[] { 2020, 2010, 2000, 1990, 1980, 1970, 1960 };
+}
+
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0">@Model.Heading</h1>
+    <ul class="nav nav-pills gap-1" aria-label="Tipo">
+        @foreach (var (key, label) in kinds)
+        {
+            <li class="nav-item">
+                <a class="nav-link py-1 px-3 @(q.KindSlug == key ? "active" : "")" href="@KindUrl(key)">@label</a>
+            </li>
+        }
+    </ul>
+</div>
+
+@* Listas fijas del tipo elegido. *@
+<ul class="nav nav-underline flex-nowrap overflow-auto mb-4 explore-lists" aria-label="Listas">
+    @foreach (var (key, label) in ExploreQuery.ListsFor(q.Kind))
+    {
+        var active = !q.HasFilters && q.List == key;
+        <li class="nav-item">
+            <a class="nav-link text-nowrap @(active ? "active" : "")" href="@ListUrl(key)" aria-current="@(active ? "page" : null)">@label</a>
+        </li>
+    }
+</ul>
+
+<div class="row g-4">
+    <aside class="col-lg-3">
+        <details class="explore-filters card" open="@(q.HasFilters ? "open" : null)">
+            <summary class="card-header fw-semibold">Filtros@(q.HasFilters ? " (activos)" : "")</summary>
+            <form class="card-body small" method="get" action="/explorar">
+                <input type="hidden" name="tipo" value="@q.KindSlug" />
+
+                @if (Model.Genres.Count > 0)
+                {
+                    <fieldset class="mb-3">
+                        <legend class="fs-6 fw-semibold">Géneros</legend>
+                        <div class="genre-checks">
+                            @foreach (var g in Model.Genres)
+                            {
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="genero" value="@g.Id" id="g-@g.Id" checked="@q.Genres.Contains(g.Id)" />
+                                    <label class="form-check-label" for="g-@g.Id">@g.Name</label>
+                                </div>
+                            }
+                        </div>
+                    </fieldset>
+                }
+
+                <fieldset class="mb-3">
+                    <legend class="fs-6 fw-semibold">Años</legend>
+                    <div class="d-flex gap-2">
+                        <input class="form-control form-control-sm" type="number" name="desde" min="1870" max="2100" placeholder="Desde" value="@q.FromYear" aria-label="Desde el año" />
+                        <input class="form-control form-control-sm" type="number" name="hasta" min="1870" max="2100" placeholder="Hasta" value="@q.ToYear" aria-label="Hasta el año" />
+                    </div>
+                    <div class="d-flex flex-wrap gap-1 mt-2">
+                        @foreach (var d in decades)
+                        {
+                            <a class="badge text-bg-secondary text-decoration-none" href="/explorar?tipo=@q.KindSlug&desde=@d&hasta=@(d + 9)">@(d % 100 == 0 ? d : d % 100)s</a>
+                        }
+                    </div>
+                </fieldset>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label fw-semibold" for="f-min">Puntaje mín.</label>
+                        <select class="form-select form-select-sm" id="f-min" name="min">
+                            <option value="">Cualquiera</option>
+                            @foreach (var v in new[] { 9, 8, 7, 6, 5 })
+                            {
+                                <option value="@v" selected="@(q.MinRating == v)">@v+</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold" for="f-votos">Votos mín.</label>
+                        <select class="form-select form-select-sm" id="f-votos" name="votos">
+                            <option value="">Cualquiera</option>
+                            @foreach (var v in new[] { 100, 500, 1000, 5000, 10000 })
+                            {
+                                <option value="@v" selected="@(q.MinVotes == v)">@v.ToString("N0")+</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                @if (Model.Providers.Count > 0)
+                {
+                    <fieldset class="mb-3">
+                        <legend class="fs-6 fw-semibold">Dónde ver (Argentina)</legend>
+                        <div class="provider-checks">
+                            @foreach (var p in Model.Providers)
+                            {
+                                <input class="btn-check" type="checkbox" name="plataforma" value="@p.Id" id="p-@p.Id" checked="@q.Providers.Contains(p.Id)" />
+                                <label class="provider-toggle" for="p-@p.Id" title="@p.Name">
+                                    @if (Display.Image(p.LogoPath, "w92") is { } logo)
+                                    {
+                                        <img src="@logo" alt="@p.Name" loading="lazy" />
+                                    }
+                                    else
+                                    {
+                                        <span>@p.Name</span>
+                                    }
+                                </label>
+                            }
+                        </div>
+                    </fieldset>
+                }
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="f-idioma">Idioma original</label>
+                    <select class="form-select form-select-sm" id="f-idioma" name="idioma">
+                        <option value="">Cualquiera</option>
+                        @foreach (var (code, name) in languages)
+                        {
+                            <option value="@code" selected="@(q.Language == code)">@name</option>
+                        }
+                    </select>
+                </div>
+
+                <fieldset class="mb-3">
+                    <legend class="fs-6 fw-semibold">Duración (min)</legend>
+                    <div class="d-flex gap-2">
+                        <input class="form-control form-control-sm" type="number" name="durmin" min="1" max="600" placeholder="Mín." value="@q.MinRuntime" aria-label="Duración mínima" />
+                        <input class="form-control form-control-sm" type="number" name="durmax" min="1" max="600" placeholder="Máx." value="@q.MaxRuntime" aria-label="Duración máxima" />
+                    </div>
+                </fieldset>
+
+                @if (q.Keyword is { } kw)
+                {
+                    <input type="hidden" name="keyword" value="@kw" />
+                    <p class="small text-body-secondary">Filtrando por una palabra clave.</p>
+                }
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="f-orden">Ordenar por</label>
+                    <select class="form-select form-select-sm" id="f-orden" name="orden">
+                        @foreach (var (key, label) in sorts)
+                        {
+                            if (key == "recaudacion" && q.Kind != ExploreKind.Pelicula) continue;
+                            <option value="@key" selected="@((q.Sort ?? "popularidad") == key)">@label</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-warning btn-sm flex-grow-1">Aplicar</button>
+                    @if (q.HasFilters)
+                    {
+                        <a class="btn btn-outline-secondary btn-sm" href="@KindUrl(q.KindSlug)">Limpiar</a>
+                    }
+                </div>
+            </form>
+        </details>
+    </aside>
+
+    <div class="col-lg-9">
+        @if (Model.CatalogError is not null)
+        {
+            <partial name="_CatalogError" model="Model.CatalogError" />
+        }
+        else if (Model.Items.Count == 0)
+        {
+            <p class="text-body-secondary">
+                @(q.List == "comunidad" && !q.HasFilters
+                    ? "Todavía no hay suficientes puntajes de la comunidad. ¡Puntuá títulos para armar el ranking!"
+                    : "No hay títulos con estos filtros. Probá sacar alguno.")
+            </p>
+        }
+        else
+        {
+            @if (q.List == "comunidad" && !q.HasFilters)
+            {
+                <p class="small text-body-secondary">
+                    Ranking con el promedio bayesiano de IMDb: un título necesita varios puntajes para subir.
+                </p>
+            }
+            <div class="card-grid">
+                @for (var i = 0; i < Model.Items.Count; i++)
+                {
+                    var card = Model.Items[i];
+                    var rank = Model.RankOffset is { } offset ? offset + i + 1 : (int?)null;
+                    <div>
+                        <partial name="_TitleCard" model="card" view-data='new ViewDataDictionary(ViewData) { ["Rank"] = rank }' />
+                        @if (Model.Community.TryGetValue((card.Type, card.TmdbId), out var c))
+                        {
+                            <div class="small text-body-secondary">
+                                <strong class="text-warning">@c.Avg.ToString("0.0")</strong> Lab3 · @c.Votes @(c.Votes == 1 ? "voto" : "votos")
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            @if (Model.TotalPages > 1)
+            {
+                <nav class="mt-4" aria-label="Páginas">
+                    <ul class="pagination justify-content-center">
+                        <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                            <a class="page-link" href="@PageUrl(Model.Page - 1)">Anterior</a>
+                        </li>
+                        <li class="page-item disabled"><span class="page-link">Página @Model.Page de @Model.TotalPages</span></li>
+                        <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link" href="@PageUrl(Model.Page + 1)">Siguiente</a>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        }
+    </div>
+</div>

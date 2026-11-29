@@ -15,10 +15,28 @@ public interface ICatalogService
     /// <summary>Crea o actualiza la fila local del título (PLAN.md §5: se crea al abrirlo, reseñarlo o guardarlo).</summary>
     Task<Title?> EnsureTitleAsync(TmdbType type, int tmdbId, CancellationToken ct = default);
     Task<Title> SyncTitleAsync(TitleDetail detail, CancellationToken ct = default);
-    /// <summary>Temporada con sus episodios (cache 24 h). Null si no existe.</summary>
-    Task<SeasonDetail?> GetSeasonAsync(int tvId, int season, CancellationToken ct = default);
+    /// <summary>
+    /// Temporada con sus episodios (cache 24 h). Null si no existe.
+    /// Con <paramref name="originalLanguage"/> (ej: "ja") cada episodio trae su nombre original como subtítulo.
+    /// </summary>
+    Task<SeasonDetail?> GetSeasonAsync(int tvId, int season, string? originalLanguage = null, CancellationToken ct = default);
+    /// <summary>Director, guion e invitados de un episodio (cache 24 h).</summary>
+    Task<EpisodeCredits?> GetEpisodeCreditsAsync(int tvId, int season, int episode, CancellationToken ct = default);
+    /// <summary>Órdenes alternativos de episodios de la serie (cache 7 días).</summary>
+    Task<List<EpisodeGroupInfo>> GetEpisodeGroupsAsync(int tvId, CancellationToken ct = default);
+    Task<EpisodeGroupDetail?> GetEpisodeGroupAsync(string groupId, string? originalLanguage = null, CancellationToken ct = default);
     /// <summary>Crea o actualiza la fila local del episodio (se crea al reseñarlo o abrirlo).</summary>
     Task<Episode> SyncEpisodeAsync(Title series, EpisodeSummary ep, CancellationToken ct = default);
+
+    /// <summary>Persona con biografía (respaldo en inglés) y filmografía (cache 7 días). Null si no existe.</summary>
+    Task<PersonDetail?> GetPersonAsync(int id, CancellationToken ct = default);
+    /// <summary>Reparto y equipo completos de un título (cache 24 h).</summary>
+    Task<FullCredits?> GetFullCreditsAsync(TmdbType type, int id, CancellationToken ct = default);
+    Task<(List<PersonCard> People, int TotalPages)> GetPopularPeopleAsync(int page, CancellationToken ct = default);
+    /// <summary>Saga o colección con todas sus películas en orden (cache 24 h).</summary>
+    Task<CollectionDetail?> GetCollectionAsync(int id, CancellationToken ct = default);
+    /// <summary>Galería de fondos y pósters (cache 7 días).</summary>
+    Task<Gallery?> GetGalleryAsync(TmdbType type, int id, CancellationToken ct = default);
 }
 
 /// <summary>Normaliza TMDB a DTOs, marca IsAnime y maneja el cache. Los controllers solo hablan con este servicio.</summary>
@@ -56,7 +74,7 @@ public sealed class CatalogService(
         page = Math.Clamp(page, 1, 500);
         if (query.Length == 0) return new SearchResults([], 1, 0);
 
-        var key = $"tmdb:search:{_opt.Language}:{page}:{ApiCache.Hash(query.ToLowerInvariant())}";
+        var key = $"tmdb:v2:search:{_opt.Language}:{page}:{ApiCache.Hash(query.ToLowerInvariant())}";
         return await cache.GetOrCreateAsync(key, SearchTtl, async c =>
         {
             var res = await tmdb.SearchMultiAsync(query, page, c);
@@ -65,14 +83,15 @@ public sealed class CatalogService(
                 .Where(x => x.type is not null)
                 .Select(x => TmdbMapper.ToCard(x.item, x.type!.Value))
                 .ToList();
-            return new SearchResults(items, Math.Max(res.Page, 1), Math.Min(res.TotalPages, 500));
+            var people = res.Results.Where(r => r.MediaType == "person").Select(PeopleMapper.ToCard).ToList();
+            return new SearchResults(items, Math.Max(res.Page, 1), Math.Min(res.TotalPages, 500), people);
         }, ct);
     }
 
     public async Task<TitleDetail?> GetDetailAsync(TmdbType type, int tmdbId, CancellationToken ct = default)
     {
-        // v2: el DTO suma ReleaseDate. v3: similares desde "recommendations". v4: temporadas.
-        var key = $"tmdb:v4:{TmdbClient.Segment(type)}:{tmdbId}:{_opt.Language}:{_opt.WatchRegion}";
+        // v2: el DTO suma ReleaseDate. v3: similares desde "recommendations". v4: temporadas. v5: idioma original y próximo episodio. v6: IDs del reparto. v7: ficha técnica.
+        var key = $"tmdb:v7:{TmdbClient.Segment(type)}:{tmdbId}:{_opt.Language}:{_opt.WatchRegion}";
         // Un 404 también se cachea (como null) para no repetir el pedido a TMDB.
         var holder = await cache.GetOrCreateAsync(key, DetailTtl, async c =>
         {
@@ -108,6 +127,7 @@ public sealed class CatalogService(
         title.Name = Truncate(d.Name, 300);
         title.OriginalName = d.OriginalName is null ? null : Truncate(d.OriginalName, 300);
         title.Year = d.Year;
+        title.RuntimeMinutes = d.RuntimeMinutes;
         title.ReleaseDate = d.ReleaseDate;
         title.Overview = d.Overview;
         title.PosterPath = d.PosterPath;
@@ -132,16 +152,137 @@ public sealed class CatalogService(
         return title;
     }
 
-    public async Task<SeasonDetail?> GetSeasonAsync(int tvId, int season, CancellationToken ct = default)
+    public async Task<SeasonDetail?> GetSeasonAsync(int tvId, int season, string? originalLanguage = null, CancellationToken ct = default)
     {
         if (season < 0 || season > 200) return null;
-        var key = $"tmdb:v1:tv:{tvId}:season:{season}:{_opt.Language}";
+        var origCode = TmdbMapper.OriginalLanguageCode(originalLanguage);
+        var key = $"tmdb:v2:tv:{tvId}:season:{season}:{_opt.Language}:{origCode ?? "-"}";
         var holder = await cache.GetOrCreateAsync(key, DetailTtl, async c =>
         {
-            var s = await tmdb.GetSeasonAsync(tvId, season, c);
-            return new SeasonHolder(s is null ? null : TmdbMapper.ToSeason(s, tvId));
+            var es = await tmdb.GetSeasonAsync(tvId, season, null, c);
+            if (es is null) return new SeasonHolder(null);
+            var (en, orig) = await OtherLanguagesAsync(origCode, TmdbMapper.NeedsEnglish(es),
+                lang => tmdb.GetSeasonAsync(tvId, season, lang, c));
+            return new SeasonHolder(TmdbMapper.ToSeason(es, tvId, en, orig));
         }, ct);
         return holder.Season;
+    }
+
+    public async Task<EpisodeCredits?> GetEpisodeCreditsAsync(int tvId, int season, int episode, CancellationToken ct = default)
+    {
+        var key = $"tmdb:v1:tv:{tvId}:season:{season}:episode:{episode}:credits";
+        var holder = await cache.GetOrCreateAsync(key, DetailTtl, async c =>
+        {
+            var e = await tmdb.GetEpisodeAsync(tvId, season, episode, c);
+            return new CreditsHolder(e is null ? null : TmdbMapper.ToCredits(e));
+        }, ct);
+        return holder.Credits;
+    }
+
+    public async Task<List<EpisodeGroupInfo>> GetEpisodeGroupsAsync(int tvId, CancellationToken ct = default) =>
+        await cache.GetOrCreateAsync($"tmdb:v1:tv:{tvId}:episode_groups:{_opt.Language}", TimeSpan.FromDays(7), async c =>
+            (await tmdb.GetEpisodeGroupsAsync(tvId, c)).Results
+                .Where(g => g.EpisodeCount > 0 && g.GroupCount > 0)
+                .Select(TmdbMapper.ToGroupInfo)
+                .ToList(), ct);
+
+    public async Task<EpisodeGroupDetail?> GetEpisodeGroupAsync(string groupId, string? originalLanguage = null, CancellationToken ct = default)
+    {
+        // Los IDs de TMDB son hexadecimales: se valida para no armar claves ni URLs raras.
+        if (groupId.Length is < 10 or > 40 || !groupId.All(char.IsAsciiLetterOrDigit)) return null;
+        var origCode = TmdbMapper.OriginalLanguageCode(originalLanguage);
+        var key = $"tmdb:v1:episode_group:{groupId}:{_opt.Language}:{origCode ?? "-"}";
+        var holder = await cache.GetOrCreateAsync(key, DetailTtl, async c =>
+        {
+            var es = await tmdb.GetEpisodeGroupAsync(groupId, null, c);
+            if (es is null) return new GroupHolder(null);
+            var needsEnglish = es.Groups.SelectMany(p => p.Episodes).Any(e => TmdbMapper.IsGenericName(e.Name) || string.IsNullOrWhiteSpace(e.Overview));
+            var (en, orig) = await OtherLanguagesAsync(origCode, needsEnglish, lang => tmdb.GetEpisodeGroupAsync(groupId, lang, c));
+            return new GroupHolder(TmdbMapper.ToGroup(es, en, orig));
+        }, ct);
+        return holder.Group;
+    }
+
+    public async Task<PersonDetail?> GetPersonAsync(int id, CancellationToken ct = default)
+    {
+        var holder = await cache.GetOrCreateAsync($"tmdb:v1:person:{id}:{_opt.Language}", TimeSpan.FromDays(7), async c =>
+        {
+            var p = await tmdb.GetPersonAsync(id, null, c);
+            if (p is null) return new PersonHolder(null);
+            // Muchas biografías no están traducidas: se completa con la de inglés.
+            var en = string.IsNullOrWhiteSpace(p.Biography) ? await tmdb.GetPersonAsync(id, "en-US", c) : null;
+            return new PersonHolder(PeopleMapper.ToPerson(p, en));
+        }, ct);
+        return holder.Person;
+    }
+
+    public async Task<FullCredits?> GetFullCreditsAsync(TmdbType type, int id, CancellationToken ct = default)
+    {
+        var holder = await cache.GetOrCreateAsync($"tmdb:v1:{TmdbClient.Segment(type)}:{id}:credits:{_opt.Language}", DetailTtl, async c =>
+        {
+            var credits = await tmdb.GetCreditsAsync(type, id, c);
+            return new FullCreditsHolder(credits is null ? null : PeopleMapper.ToFullCredits(credits));
+        }, ct);
+        return holder.Credits;
+    }
+
+    public async Task<(List<PersonCard> People, int TotalPages)> GetPopularPeopleAsync(int page, CancellationToken ct = default)
+    {
+        page = Math.Clamp(page, 1, 500);
+        var res = await cache.GetOrCreateAsync($"tmdb:v1:person:popular:{_opt.Language}:{page}", HomeTtl, async c =>
+        {
+            var p = await tmdb.GetListAsync("person/popular", new Dictionary<string, string> { ["page"] = page.ToString() }, c);
+            return new PeoplePage(p.Results.Select(PeopleMapper.ToCard).ToList(), Math.Clamp(p.TotalPages, 1, 500));
+        }, ct);
+        return (res.People, res.TotalPages);
+    }
+
+    public async Task<CollectionDetail?> GetCollectionAsync(int id, CancellationToken ct = default)
+    {
+        var holder = await cache.GetOrCreateAsync($"tmdb:v1:collection:{id}:{_opt.Language}", DetailTtl, async c =>
+        {
+            var col = await tmdb.GetCollectionAsync(id, c);
+            if (col is null) return new CollectionHolder(null);
+            var parts = col.Parts
+                .Select(p => TmdbMapper.ToCard(p, TmdbType.Movie))
+                .OrderBy(p => p.Year ?? 9999)
+                .ToList();
+            return new CollectionHolder(new CollectionDetail(col.Id, col.Name, string.IsNullOrWhiteSpace(col.Overview) ? null : col.Overview, col.PosterPath, col.BackdropPath, parts));
+        }, ct);
+        return holder.Collection;
+    }
+
+    public async Task<Gallery?> GetGalleryAsync(TmdbType type, int id, CancellationToken ct = default)
+    {
+        var holder = await cache.GetOrCreateAsync($"tmdb:v1:{TmdbClient.Segment(type)}:{id}:images", TimeSpan.FromDays(7), async c =>
+        {
+            var img = await tmdb.GetImagesAsync(type, id, c);
+            if (img is null) return new GalleryHolder(null);
+            static List<GalleryImage> Top(List<TmdbImage> list) => list
+                .OrderByDescending(i => i.VoteAverage)
+                .Take(60)
+                .Select(i => new GalleryImage(i.FilePath, i.Width, i.Height))
+                .ToList();
+            return new GalleryHolder(new Gallery(Top(img.Backdrops), Top(img.Posters)));
+        }, ct);
+        return holder.Gallery;
+    }
+
+    /// <summary>
+    /// Pide en inglés (respaldo de nombres) y en el idioma original (subtítulo) solo lo necesario:
+    /// serie en inglés → un pedido que sirve para las dos cosas; serie en español → ninguno.
+    /// </summary>
+    private static async Task<(T? English, T? Original)> OtherLanguagesAsync<T>(string? origCode, bool needsEnglish, Func<string, Task<T?>> fetch)
+        where T : class
+    {
+        if (origCode == "en-US")
+        {
+            var en = await fetch("en-US");
+            return (en, en);
+        }
+        var english = needsEnglish ? await fetch("en-US") : null;
+        var original = origCode is null ? null : await fetch(origCode);
+        return (english, original);
     }
 
     public async Task<Episode> SyncEpisodeAsync(Title series, EpisodeSummary ep, CancellationToken ct = default)
@@ -157,6 +298,7 @@ public sealed class CatalogService(
             db.Episodes.Add(episode);
         }
         episode.Name = Truncate(ep.Name, 300);
+        episode.OriginalName = ep.OriginalName is null ? null : Truncate(ep.OriginalName, 300);
         episode.AirDate = ep.AirDate;
         episode.StillPath = ep.StillPath;
         episode.LastSyncedAt = Now;
@@ -183,4 +325,11 @@ public sealed class CatalogService(
 
     private sealed record DetailHolder(TitleDetail? Detail);
     private sealed record SeasonHolder(SeasonDetail? Season);
+    private sealed record CreditsHolder(EpisodeCredits? Credits);
+    private sealed record GroupHolder(EpisodeGroupDetail? Group);
+    private sealed record PersonHolder(PersonDetail? Person);
+    private sealed record CollectionHolder(CollectionDetail? Collection);
+    private sealed record GalleryHolder(Gallery? Gallery);
+    private sealed record FullCreditsHolder(FullCredits? Credits);
+    private sealed record PeoplePage(List<PersonCard> People, int TotalPages);
 }

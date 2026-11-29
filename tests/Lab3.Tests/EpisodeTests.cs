@@ -89,7 +89,7 @@ public class EpisodeTests
         var series = await a.GetStringAsync(Series);
         Assert.Contains("Gran serie de principio a fin.", series);
         Assert.DoesNotContain("Muy bueno, aunque arranca lento.", series);
-        Assert.Contains("Comunidad Lab3 · 1 review", series);
+        Assert.Contains("Comunidad Lab3 · <span data-community-count>1</span> <span data-community-word>puntaje</span>", series);
 
         // En la temporada aparece mi puntaje y el promedio del episodio.
         var season = await a.GetStringAsync(Season1);

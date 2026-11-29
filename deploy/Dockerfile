@@ -13,7 +13,9 @@ COPY --from=build /app .
 ENV ASPNETCORE_HTTP_PORTS=8080
 # Data Protection keys en un volumen (docker-compose.yml): si no, cada rebuild desloguea a todos.
 ENV DataProtection__KeysPath=/keys
-RUN mkdir -p /keys && chown $APP_UID /keys
+# Avatares subidos por los usuarios (volumen "avatars" en docker-compose.yml).
+ENV Avatars__Path=/data/avatars
+RUN mkdir -p /keys /data/avatars && chown $APP_UID /keys /data/avatars
 EXPOSE 8080
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Lab3.Web.dll"]

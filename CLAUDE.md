@@ -8,7 +8,7 @@ Trabajo práctico de la materia **Laboratorio 3** (UBP).
 Sitio de reviews de películas, series y animes, estilo IMDb.
 Autor: **Santiago Juri Nam**. Usar el nombre completo en README, footer, "Acerca de" y cualquier documento de entrega.
 
-**`PLAN.md` es la fuente de verdad.** Si algo de este archivo choca con el plan, preguntar antes de decidir.
+**`PLAN.md` (fases 0–8) y `PLAN-2.md` (fases 9–18, features tipo IMDb) son la fuente de verdad.** Si algo de este archivo choca con el plan, preguntar antes de decidir.
 
 ## Cómo trabajar conmigo
 
@@ -126,9 +126,20 @@ docker compose -f deploy/docker-compose.yml logs -f app
 | 7 | Pulido: responsive, "Acerca de", errores amigables | 🧪 Hecho. Revisado en navegador con datos falsos |
 | 8 | Hardening y entrega: checklist de seguridad, backup, README, datos demo | 🧪 CSP/headers, rate limit, keys en volumen, servicio `backup`, README, `Demo__Seed`. Falta probar backup/restore en el server |
 | Extra | Series: temporadas, episodios y reviews por episodio (`/titulo/serie/{id}/temporada/{n}/episodio/{e}`) | 🧪 Código + tests OK. Falta deploy |
+| 9 | Series largas: nombres de temporada, paginación, miniaturas y nombres de episodio (`PLAN-2.md`) | 🧪 Código + tests OK. Falta verlo con TMDB real |
+| 10 | Explorar: listas (popular, Top 100, en cines, próximos) y filtros | 🧪 Código + tests OK |
+| 11 | Puntuar sin review, distribución de puntajes, Top Lab3 | 🧪 Código + tests OK |
+| 12 | Personas: actores y equipo | 🧪 Código + tests OK |
+| 13 | Detalle enriquecido: ficha técnica, sagas, galería | 🧪 Código + tests OK |
+| 14 | Listas propias, diario, watchlist y "lo que se viene" | 🧪 Código + tests OK |
+| 15 | Social: seguir, feed, comentarios, notificaciones | 🧪 Código + tests OK (notificaciones solo en el sitio, sin mail) |
+| 16 | Perfil: estadísticas, avatar, importar IMDb, exportar | 🧪 Código + tests OK. Volumen `avatars` nuevo |
+| 17 | Moderación y admin | 🧪 Código + tests OK. Falta definir `Admin__UserName` |
+| 18 | UX y rendimiento: autocompletado, recomendaciones, CI | 🧪 Código + tests OK (sin output cache: ver PLAN-2 §7) |
 
 ## Pendientes a confirmar
 
 - Si la cátedra exige un stack o una base de datos específicos.
 - Fecha de entrega.
 - Si el registro necesita verificación por mail (requiere SMTP). Por ahora: sin verificación; "Olvidé mi contraseña" solo funciona si hay `Smtp__*`.
+- Decisiones de `PLAN-2.md` §7: se tomaron las recomendadas (ver ahí). Revisarlas si la cátedra pide otra cosa.

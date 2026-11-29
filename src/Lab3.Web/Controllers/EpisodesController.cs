@@ -14,41 +14,75 @@ namespace Lab3.Web.Controllers;
 [Route("titulo/serie/{id:int}/temporada/{season:int}")]
 public class EpisodesController(ICatalogService catalog, AppDbContext db, TimeProvider clock) : Controller
 {
-    // ---------- Lista de episodios de una temporada ----------
+    private const int PageSize = 50;
+
+    // ---------- Lista de episodios de una temporada (paginada, con búsqueda) ----------
 
     [HttpGet("")]
-    public async Task<IActionResult> Season(int id, int season, CancellationToken ct)
+    public async Task<IActionResult> Season(int id, int season, string? q, int pagina = 1, CancellationToken ct = default)
     {
         var (series, seasonDetail, error) = await LoadAsync(id, season, ct);
         if (error is not null) return error;
 
-        var me = User.UserId();
-        var today = Display.Today(clock);
+        // Buscar por número salta directo al episodio.
+        q = (q ?? "").Trim();
+        if (q.Length > 100) q = q[..100];
+        if (int.TryParse(q, out var number) && seasonDetail!.Episodes.Any(e => e.Number == number))
+            return Redirect(Display.EpisodeUrl(id, season, number));
 
-        // Puntajes de la comunidad por episodio (solo los que tienen reviews existen en la base).
-        var stats = await db.Reviews
-            .Where(r => r.Episode != null && r.Title.TmdbType == TmdbType.Tv && r.Title.TmdbId == id && r.Episode.SeasonNumber == season)
-            .GroupBy(r => r.Episode!.EpisodeNumber)
-            .Select(g => new { Number = g.Key, Avg = g.Average(r => r.Rating), Count = g.Count() })
-            .ToDictionaryAsync(x => x.Number, ct);
+        var matches = q.Length == 0
+            ? seasonDetail!.Episodes
+            : seasonDetail!.Episodes.Where(e => Matches(e, q)).ToList();
 
-        var mine = me is null
-            ? []
-            : await db.Reviews
-                .Where(r => r.UserId == me && r.Episode != null && r.Title.TmdbType == TmdbType.Tv && r.Title.TmdbId == id && r.Episode.SeasonNumber == season)
-                .Select(r => new { r.Episode!.EpisodeNumber, r.Rating })
-                .ToDictionaryAsync(x => x.EpisodeNumber, x => x.Rating, ct);
+        List<EpisodeGroupInfo> groups = [];
+        try { groups = await catalog.GetEpisodeGroupsAsync(id, ct); }
+        catch (CatalogUnavailableException) { }
 
+        var baseUrl = Display.SeasonUrl(id, season) + (q.Length > 0 ? $"?q={Uri.EscapeDataString(q)}" : "");
         return View(new SeasonViewModel
         {
             Series = series!,
-            Season = seasonDetail!,
-            Episodes = seasonDetail!.Episodes.Select(e => new EpisodeRow(
-                e,
-                stats.TryGetValue(e.Number, out var s) ? Math.Round(s.Avg, 1) : null,
-                stats.TryGetValue(e.Number, out var s2) ? s2.Count : 0,
-                mine.TryGetValue(e.Number, out var r) ? r : null,
-                Release.IsReleased(e.AirDate, today))).ToList(),
+            Season = seasonDetail,
+            Groups = groups,
+            List = await ListAsync(series!, matches, seasonDetail.PosterPath, pagina, q, baseUrl, ct),
+        });
+    }
+
+    // ---------- Orden alternativo de TMDB (episode group: por año, arcos, DVD…) ----------
+
+    [HttpGet("~/titulo/serie/{id:int}/grupo/{groupId}")]
+    public async Task<IActionResult> Group(int id, string groupId, int parte = 1, int pagina = 1, CancellationToken ct = default)
+    {
+        TitleDetail? series;
+        EpisodeGroupDetail? group;
+        List<EpisodeGroupInfo> groups;
+        try
+        {
+            series = await catalog.GetDetailAsync(TmdbType.Tv, id, ct);
+            if (series is null) return NotFound();
+            groups = await catalog.GetEpisodeGroupsAsync(id, ct);
+            // Solo grupos de esta serie.
+            if (groups.All(g => g.Id != groupId)) return NotFound();
+            group = await catalog.GetEpisodeGroupAsync(groupId, series.OriginalLanguage, ct);
+        }
+        catch (CatalogUnavailableException ex)
+        {
+            ViewData["CatalogError"] = ex.Message;
+            return View("~/Views/Titles/CatalogUnavailable.cshtml");
+        }
+        if (group is null || group.Parts.Count == 0) return NotFound();
+
+        var index = Math.Clamp(parte, 1, group.Parts.Count) - 1;
+        var part = group.Parts[index];
+        var baseUrl = $"/titulo/serie/{id}/grupo/{groupId}?parte={index + 1}";
+        return View(new EpisodeGroupViewModel
+        {
+            Series = series,
+            Group = group,
+            Part = part,
+            PartIndex = index,
+            Groups = groups,
+            List = await ListAsync(series, part.Episodes, null, pagina, "", baseUrl, ct),
         });
     }
 
@@ -64,11 +98,18 @@ public class EpisodesController(ICatalogService catalog, AppDbContext db, TimePr
         if (ep is null) return NotFound();
 
         var me = User.UserId();
-        var reviews = await EpisodeReviews(id, season, episode)
-            .OrderByDescending(r => r.Likes.Count)
-            .ThenByDescending(r => r.CreatedAt)
+        var summary = await ReviewStats.SummaryAsync(EpisodeReviews(id, season, episode), ct);
+        var reviews = await EpisodeReviews(id, season, episode).WithText()
+            .Sorted("utiles")
+            .Take(100)
             .ToItems(me)
             .ToListAsync(ct);
+        var mine = me is null ? null : await EpisodeReviews(id, season, episode).Where(r => r.UserId == me).ToItems(me).FirstOrDefaultAsync(ct);
+
+        // Director, guion e invitados: si TMDB falla, la página sale igual sin esa parte.
+        EpisodeCredits? credits = null;
+        try { credits = await catalog.GetEpisodeCreditsAsync(id, season, episode, ct); }
+        catch (CatalogUnavailableException) { }
 
         var index = seasonDetail.Episodes.IndexOf(ep);
         return View(new EpisodeViewModel
@@ -78,13 +119,67 @@ public class EpisodesController(ICatalogService catalog, AppDbContext db, TimePr
             Episode = ep,
             Previous = index > 0 ? seasonDetail.Episodes[index - 1] : null,
             Next = index < seasonDetail.Episodes.Count - 1 ? seasonDetail.Episodes[index + 1] : null,
-            CommunityAverage = reviews.Count > 0 ? Math.Round(reviews.Average(r => r.Rating), 1) : null,
-            CommunityCount = reviews.Count,
+            Credits = credits,
+            CommunityAverage = summary.Average,
+            CommunityCount = summary.Count,
+            Summary = summary,
             Reviews = reviews,
-            MyReview = reviews.FirstOrDefault(r => r.IsMine),
+            MyReview = mine,
             IsReleased = Release.IsReleased(ep.AirDate, Display.Today(clock)),
         });
     }
+
+    /// <summary>Página de episodios con los puntajes de la comunidad y los míos (una consulta para cada uno).</summary>
+    private async Task<EpisodeListViewModel> ListAsync(
+        TitleDetail series, List<EpisodeSummary> episodes, string? seasonPoster, int page, string query, string baseUrl, CancellationToken ct)
+    {
+        var totalPages = Math.Max(1, (int)Math.Ceiling(episodes.Count / (double)PageSize));
+        page = Math.Clamp(page, 1, totalPages);
+        var slice = episodes.Skip((page - 1) * PageSize).Take(PageSize).ToList();
+
+        var id = series.TmdbId;
+        var seasons = slice.Select(e => e.Season).Distinct().ToList();
+        var reviews = db.Reviews.Where(r => r.Episode != null
+            && r.Title.TmdbType == TmdbType.Tv && r.Title.TmdbId == id
+            && seasons.Contains(r.Episode.SeasonNumber));
+
+        var stats = (await reviews
+                .GroupBy(r => new { r.Episode!.SeasonNumber, r.Episode.EpisodeNumber })
+                .Select(g => new { g.Key.SeasonNumber, g.Key.EpisodeNumber, Avg = g.Average(r => r.Rating), Count = g.Count() })
+                .ToListAsync(ct))
+            .ToDictionary(x => (x.SeasonNumber, x.EpisodeNumber));
+
+        var me = User.UserId();
+        var mine = me is null
+            ? []
+            : (await reviews.Where(r => r.UserId == me)
+                .Select(r => new { r.Episode!.SeasonNumber, r.Episode.EpisodeNumber, r.Rating })
+                .ToListAsync(ct))
+              .ToDictionary(x => (x.SeasonNumber, x.EpisodeNumber), x => x.Rating);
+
+        var today = Display.Today(clock);
+        return new EpisodeListViewModel
+        {
+            Series = series,
+            SeasonPoster = seasonPoster,
+            Page = page,
+            TotalPages = totalPages,
+            TotalCount = episodes.Count,
+            Query = query,
+            BaseUrl = baseUrl,
+            Rows = slice.Select(e => new EpisodeRow(
+                e,
+                stats.TryGetValue((e.Season, e.Number), out var s) ? Math.Round(s.Avg, 1) : null,
+                stats.TryGetValue((e.Season, e.Number), out var s2) ? s2.Count : 0,
+                mine.TryGetValue((e.Season, e.Number), out var r) ? r : null,
+                Release.IsReleased(e.AirDate, today))).ToList(),
+        };
+    }
+
+    private static bool Matches(EpisodeSummary e, string q) =>
+        e.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase)
+        || (e.OriginalName?.Contains(q, StringComparison.CurrentCultureIgnoreCase) ?? false)
+        || (e.Overview?.Contains(q, StringComparison.CurrentCultureIgnoreCase) ?? false);
 
     // ---------- Review de un episodio: crear / editar / borrar ----------
 
@@ -96,7 +191,7 @@ public class EpisodesController(ICatalogService catalog, AppDbContext db, TimePr
         if (target.Error is not null) return target.Error;
 
         var me = User.UserId()!;
-        var existing = await db.Reviews.FirstOrDefaultAsync(r => r.UserId == me && r.EpisodeId == target.Episode!.Id, ct);
+        var existing = await db.Reviews.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.UserId == me && r.EpisodeId == target.Episode!.Id, ct);
         var model = FormFor(target.Title!, target.Summary!);
         if (existing is not null)
         {
@@ -116,8 +211,9 @@ public class EpisodesController(ICatalogService catalog, AppDbContext db, TimePr
         if (target.Error is not null) return target.Error;
 
         var me = User.UserId()!;
-        var existing = await db.Reviews.FirstOrDefaultAsync(r => r.UserId == me && r.EpisodeId == target.Episode!.Id, ct);
+        var existing = await db.Reviews.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.UserId == me && r.EpisodeId == target.Episode!.Id, ct);
 
+        ReviewRules.ValidateBody(input, ModelState);
         if (!ModelState.IsValid)
         {
             var model = FormFor(target.Title!, target.Summary!);
@@ -137,7 +233,7 @@ public class EpisodesController(ICatalogService catalog, AppDbContext db, TimePr
                 TitleId = target.Title!.Id,
                 EpisodeId = target.Episode!.Id,
                 Rating = input.Rating!.Value,
-                Body = input.Body.Trim(),
+                Body = input.Body?.Trim() ?? "",
                 HasSpoilers = input.HasSpoilers,
                 CreatedAt = now,
                 UpdatedAt = now,
@@ -147,7 +243,7 @@ public class EpisodesController(ICatalogService catalog, AppDbContext db, TimePr
         else
         {
             existing.Rating = input.Rating!.Value;
-            existing.Body = input.Body.Trim();
+            existing.Body = input.Body?.Trim() ?? "";
             existing.HasSpoilers = input.HasSpoilers;
             existing.UpdatedAt = now;
             TempData["Flash"] = "Review actualizada.";
@@ -162,7 +258,9 @@ public class EpisodesController(ICatalogService catalog, AppDbContext db, TimePr
     public async Task<IActionResult> DeleteReview(int id, int season, int episode, CancellationToken ct)
     {
         var me = User.UserId()!;
-        var review = await EpisodeReviews(id, season, episode).FirstOrDefaultAsync(r => r.UserId == me, ct);
+        var review = await db.Reviews.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.UserId == me && r.Episode != null
+            && r.Title.TmdbType == TmdbType.Tv && r.Title.TmdbId == id
+            && r.Episode.SeasonNumber == season && r.Episode.EpisodeNumber == episode, ct);
         if (review is not null)
         {
             db.Reviews.Remove(review);
@@ -186,7 +284,7 @@ public class EpisodesController(ICatalogService catalog, AppDbContext db, TimePr
         {
             var series = await catalog.GetDetailAsync(TmdbType.Tv, id, ct);
             if (series is null) return (null, null, NotFound());
-            var detail = await catalog.GetSeasonAsync(id, season, ct);
+            var detail = await catalog.GetSeasonAsync(id, season, series.OriginalLanguage, ct);
             if (detail is null) return (null, null, NotFound());
             return (series, detail, null);
         }
@@ -231,5 +329,6 @@ public class EpisodesController(ICatalogService catalog, AppDbContext db, TimePr
         TitlePoster = title.PosterPath,
         BaseUrl = Display.EpisodeUrl(title.TmdbId, ep.Season, ep.Number),
         EpisodeLabel = $"{Display.EpisodeCode(ep.Season, ep.Number)} · {ep.Name}",
+        EpisodeOriginalName = ep.OriginalName,
     };
 }

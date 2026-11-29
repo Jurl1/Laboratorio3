@@ -1,0 +1,34 @@
+@model List<ListSummary>
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+    @foreach (var l in Model)
+    {
+        <div class="col">
+            <a class="card h-100 text-decoration-none list-card" href="/listas/@l.Id">
+                <div class="list-collage">
+                    @for (var i = 0; i < 4; i++)
+                    {
+                        @if (i < l.Posters.Count && Display.Image(l.Posters[i], "w154") is { } p)
+                        {
+                            <img src="@p" alt="" loading="lazy" />
+                        }
+                        else
+                        {
+                            <span class="list-collage-empty"></span>
+                        }
+                    }
+                </div>
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fw-semibold text-body text-truncate">@l.Name</span>
+                        @if (!l.IsPublic) { <span class="badge text-bg-secondary">Privada</span> }
+                    </div>
+                    <div class="small text-body-secondary">@l.Count @(l.Count == 1 ? "título" : "títulos") · actualizada el @Display.Date(l.UpdatedAt)</div>
+                    @if (l.Description is not null)
+                    {
+                        <p class="small text-body-secondary mb-0 mt-1 episode-overview">@l.Description</p>
+                    }
+                </div>
+            </a>
+        </div>
+    }
+</div>

@@ -1,0 +1,29 @@
+@model Lab3.Web.Services.RatingSummary
+@* Distribución de puntajes de la comunidad: barras del 10 al 1 (anchos con clases: la CSP no permite style inline). *@
+<div class="card mb-4">
+    <div class="card-body">
+        <h2 class="h6 mb-3">Puntajes de la comunidad</h2>
+        @if (Model.Count == 0)
+        {
+            <p class="small text-body-secondary mb-0">Todavía nadie lo puntuó.</p>
+        }
+        else
+        {
+            <div class="d-flex align-items-baseline gap-2 mb-2">
+                <span class="fs-3 fw-bold text-warning">@Model.Average?.ToString("0.0")</span>
+                <span class="small text-body-secondary">@Model.Count @(Model.Count == 1 ? "puntaje" : "puntajes")</span>
+            </div>
+            <ol class="list-unstyled small mb-0 rating-bars" reversed>
+                @for (var i = 10; i >= 1; i--)
+                {
+                    var pct = Model.Percent(i);
+                    <li class="d-flex align-items-center gap-2" title="@Model.Distribution[i] con @i">
+                        <span class="rating-bar-label">@i</span>
+                        <span class="rating-bar flex-grow-1"><span class="rating-bar-fill w-pct-@((int)Math.Round(pct / 5.0) * 5)"></span></span>
+                        <span class="rating-bar-count text-body-secondary">@Model.Distribution[i]</span>
+                    </li>
+                }
+            </ol>
+        }
+    </div>
+</div>

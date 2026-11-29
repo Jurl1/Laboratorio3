@@ -1,0 +1,23 @@
+@model List<ListSummary>
+@{
+    var owner = ViewData["Owner"] as string;
+    ViewData["Title"] = $"Listas de {ViewData["OwnerName"]}";
+}
+
+<nav aria-label="Ubicación" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="/usuario/@owner">@ViewData["OwnerName"]</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Listas</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-4">Listas de @ViewData["OwnerName"]</h1>
+
+@if (Model.Count == 0)
+{
+    <p class="text-body-secondary">No tiene listas públicas.</p>
+}
+else
+{
+    <partial name="_ListCards" model="Model" />
+}

@@ -1,0 +1,40 @@
+@model FollowListViewModel
+@{
+    ViewData["Title"] = (Model.Followers ? "Seguidores de " : "Seguidos por ") + Model.DisplayName;
+}
+
+<nav aria-label="Ubicación" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="/usuario/@Model.UserName">@Model.DisplayName</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@(Model.Followers ? "Seguidores" : "Seguidos")</li>
+    </ol>
+</nav>
+
+<ul class="nav nav-underline mb-3">
+    <li class="nav-item"><a class="nav-link @(Model.Followers ? "active" : "")" href="/usuario/@Model.UserName/seguidores">Seguidores</a></li>
+    <li class="nav-item"><a class="nav-link @(!Model.Followers ? "active" : "")" href="/usuario/@Model.UserName/seguidos">Seguidos</a></li>
+</ul>
+
+@if (Model.People.Count == 0)
+{
+    <p class="text-body-secondary">@(Model.Followers ? "Todavía no tiene seguidores." : "Todavía no sigue a nadie.")</p>
+}
+else
+{
+    <ul class="list-unstyled">
+        @foreach (var p in Model.People)
+        {
+            <li class="d-flex align-items-center gap-3 py-2 diary-row">
+                <span class="avatar avatar-sm rounded-circle" aria-hidden="true">@Display.Initials(p.DisplayName)</span>
+                <span class="min-w-0">
+                    <a class="fw-semibold link-body-emphasis" href="/usuario/@p.UserName">@p.DisplayName</a>
+                    <span class="small text-body-secondary">@@@p.UserName</span>
+                    @if (p.Bio is not null)
+                    {
+                        <span class="d-block small text-body-secondary text-truncate">@p.Bio</span>
+                    }
+                </span>
+            </li>
+        }
+    </ul>
+}

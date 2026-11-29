@@ -1,0 +1,38 @@
+@model List<PersonCredit>
+@inject Lab3.Web.Services.MyRatings MyRatings
+@* Filmografía en tabla: año, título (con tu puntaje si lo puntuaste) y personaje o rol. *@
+<div class="table-responsive">
+    <table class="table table-sm align-middle filmography">
+        <thead>
+            <tr>
+                <th scope="col" class="text-body-secondary fw-normal">Año</th>
+                <th scope="col" class="text-body-secondary fw-normal">Título</th>
+                <th scope="col" class="text-body-secondary fw-normal">Rol</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var c in Model)
+            {
+                var mine = await MyRatings.GetAsync(c.Card.Type, c.Card.TmdbId);
+                <tr>
+                    <td class="text-body-secondary text-nowrap">@(c.Card.Year?.ToString() ?? "—")</td>
+                    <td>
+                        <a class="link-body-emphasis fw-semibold" href="@Display.TitleUrl(c.Card.Type, c.Card.TmdbId)">@c.Card.Name</a>
+                        <span class="badge text-bg-secondary ms-1">@Display.TypeLabel(c.Card.Type, c.Card.IsAnime)</span>
+                        @if (mine is { } m)
+                        {
+                            <span class="badge text-bg-warning ms-1" title="Tu puntaje">@m</span>
+                        }
+                    </td>
+                    <td class="text-body-secondary small">
+                        @c.Role
+                        @if (c.EpisodeCount is > 0)
+                        {
+                            <span>(@c.EpisodeCount @(c.EpisodeCount == 1 ? "episodio" : "episodios"))</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

@@ -3,16 +3,23 @@
 @{
     var poster = Display.Image(Model.PosterPath, "w342");
     var myRating = await MyRatings.GetAsync(Model.Type, Model.TmdbId);
+    var rank = ViewData["Rank"] as int?;
 }
 <a class="title-card text-decoration-none" href="@Display.TitleUrl(Model.Type, Model.TmdbId)">
     <div class="poster rounded">
         @if (poster is not null)
         {
-            <img src="@poster" alt="Póster de @Model.Name" loading="lazy" />
+            <img src="@poster" alt="Póster de @Model.Name" loading="lazy"
+                 srcset="@Display.Image(Model.PosterPath, "w185") 185w, @poster 342w, @Display.Image(Model.PosterPath, "w500") 500w"
+                 sizes="(min-width: 992px) 11rem, 10rem" />
         }
         else
         {
             <div class="poster-placeholder">@Model.Name</div>
+        }
+        @if (rank is { } rk)
+        {
+            <span class="rank-badge" title="Puesto @rk">#@rk</span>
         }
         @if (Model.VoteAverage > 0)
         {

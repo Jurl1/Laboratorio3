@@ -123,9 +123,9 @@ public class ListsTests
         var a = app.Client();
         await a.RegisterAsync("ana");
         var html = await a.GetStringAsync(Matrix);
-        Assert.Contains("Tus listas y diario", html);
+        Assert.Contains("Listas personalizadas y diario", html);
         Assert.Contains("action=\"/listas/agregar\"", html);
         Assert.Contains("action=\"/diario\"", html);
-        Assert.DoesNotContain("Tus listas y diario", await app.Client().GetStringAsync(Matrix));
+        Assert.DoesNotContain("Listas personalizadas y diario", await app.Client().GetStringAsync(Matrix));
     }
 }

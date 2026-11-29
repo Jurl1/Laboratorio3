@@ -91,6 +91,11 @@ public class TitlesController(
             MyReview = mine,
             MyBookmark = bookmark,
             MyLists = myLists,
+            WatchedBySeason = me is null || type != TmdbType.Tv ? [] : await db.EpisodeWatches
+                .Where(w => w.UserId == me && w.Episode.TitleId == title.Id)
+                .GroupBy(w => w.Episode.SeasonNumber)
+                .Select(g => new { Season = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.Season, x => x.Count, ct),
             YouTubeEnabled = youtube.IsConfigured,
             IsReleased = Release.IsReleased(detail.ReleaseDate, Display.Today(clock)),
         });

@@ -211,6 +211,8 @@ public class TitleViewModel
     public bool HideSpoilers { get; init; }
     public int ReviewPage { get; init; } = 1;
     public int ReviewPages { get; init; } = 1;
+    /// <summary>Episodios vistos por temporada (para el progreso en la fila de temporadas).</summary>
+    public Dictionary<int, int> WatchedBySeason { get; init; } = [];
     /// <summary>Mis listas (para "Agregar a una lista").</summary>
     public List<(int Id, string Name)> MyLists { get; init; } = [];
     /// <summary>False si todavía no se estrenó: no se puede reseñar.</summary>
@@ -285,12 +287,14 @@ public class MyListsViewModel
 
 public record BookmarkRequest(string Tipo, int TmdbId, BookmarkStatus? Status);
 
+public record WatchRequest(int TmdbId, int Temporada, int? Episodio, bool Visto);
+
 public record RatingRequest(string Tipo, int TmdbId, int? Puntaje, int? Temporada = null, int? Episodio = null);
 
 // ---------- Temporadas y episodios ----------
 
 /// <summary>Un episodio en una lista, con los puntajes de la comunidad y el mío.</summary>
-public record EpisodeRow(EpisodeSummary Episode, double? CommunityAverage, int CommunityCount, int? MyRating, bool IsReleased);
+public record EpisodeRow(EpisodeSummary Episode, double? CommunityAverage, int CommunityCount, int? MyRating, bool IsReleased, bool Watched = false);
 
 /// <summary>Lista paginada de episodios (temporada o grupo) + datos para las imágenes de reemplazo.</summary>
 public class EpisodeListViewModel
@@ -311,6 +315,9 @@ public class SeasonViewModel
 {
     public required TitleDetail Series { get; init; }
     public required SeasonDetail Season { get; init; }
+    /// <summary>Episodios de la temporada que marqué como vistos (de los ya emitidos).</summary>
+    public int WatchedCount { get; init; }
+    public int ReleasedCount { get; init; }
     public required EpisodeListViewModel List { get; init; }
     public List<EpisodeGroupInfo> Groups { get; init; } = [];
 }
@@ -333,6 +340,7 @@ public class EpisodeViewModel
     public EpisodeSummary? Previous { get; init; }
     public EpisodeSummary? Next { get; init; }
     public EpisodeCredits? Credits { get; init; }
+    public bool Watched { get; init; }
     public Lab3.Web.Services.RatingSummary Summary { get; init; } = Lab3.Web.Services.RatingSummary.Empty;
     public double? CommunityAverage { get; init; }
     public int CommunityCount { get; init; }

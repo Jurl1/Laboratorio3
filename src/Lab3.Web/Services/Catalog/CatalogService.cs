@@ -27,6 +27,8 @@ public interface ICatalogService
     Task<EpisodeGroupDetail?> GetEpisodeGroupAsync(string groupId, string? originalLanguage = null, CancellationToken ct = default);
     /// <summary>Crea o actualiza la fila local del episodio (se crea al reseñarlo o abrirlo).</summary>
     Task<Episode> SyncEpisodeAsync(Title series, EpisodeSummary ep, CancellationToken ct = default);
+    /// <summary>Crea de una vez las filas de episodio que falten (para marcar una temporada entera). Clave: número de episodio.</summary>
+    Task<Dictionary<int, Episode>> EnsureEpisodesAsync(Title series, IReadOnlyCollection<EpisodeSummary> episodes, CancellationToken ct = default);
 
     /// <summary>Persona con biografía (respaldo en inglés) y filmografía (cache 7 días). Null si no existe.</summary>
     Task<PersonDetail?> GetPersonAsync(int id, CancellationToken ct = default);
@@ -314,6 +316,34 @@ public sealed class CatalogService(
                 e => e.TitleId == series.Id && e.SeasonNumber == ep.Season && e.EpisodeNumber == ep.Number, ct);
         }
         return episode;
+    }
+
+    public async Task<Dictionary<int, Episode>> EnsureEpisodesAsync(Title series, IReadOnlyCollection<EpisodeSummary> episodes, CancellationToken ct = default)
+    {
+        var seasons = episodes.Select(e => e.Season).Distinct().ToList();
+        var existing = await db.Episodes
+            .Where(e => e.TitleId == series.Id && seasons.Contains(e.SeasonNumber))
+            .ToListAsync(ct);
+        var byKey = existing.ToDictionary(e => (e.SeasonNumber, e.EpisodeNumber));
+
+        foreach (var ep in episodes.Where(e => !byKey.ContainsKey((e.Season, e.Number))))
+        {
+            var row = new Episode
+            {
+                TitleId = series.Id,
+                SeasonNumber = ep.Season,
+                EpisodeNumber = ep.Number,
+                Name = Truncate(ep.Name, 300),
+                OriginalName = ep.OriginalName is null ? null : Truncate(ep.OriginalName, 300),
+                AirDate = ep.AirDate,
+                StillPath = ep.StillPath,
+                LastSyncedAt = Now,
+            };
+            db.Episodes.Add(row);
+            byKey[(ep.Season, ep.Number)] = row;
+        }
+        await db.SaveChangesAsync(ct);
+        return episodes.ToDictionary(e => e.Number, e => byKey[(e.Season, e.Number)]);
     }
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;

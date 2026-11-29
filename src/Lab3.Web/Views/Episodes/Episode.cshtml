@@ -87,6 +87,13 @@
                     }
                 </div>
 
+                @if (signedIn && Model.IsReleased)
+                {
+                    <button type="button" class="btn @(Model.Watched ? "btn-success" : "btn-outline-success") mt-3 watch-big" data-watch-toggle
+                            data-tmdb-id="@series.TmdbId" data-season="@e.Season" data-episode="@e.Number" aria-pressed="@(Model.Watched ? "true" : "false")">
+                        <span data-watch-label>@(Model.Watched ? "✓ Visto" : "Marcar como visto")</span>
+                    </button>
+                }
                 <partial name="_QuickRating" model='new QuickRatingModel("serie", series.TmdbId, e.Season, e.Number, Model.MyReview?.Rating, Model.IsReleased, loginUrl)' />
 
                 @if (Model.MyReview is { } mine)

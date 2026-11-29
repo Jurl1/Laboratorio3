@@ -187,6 +187,24 @@ namespace Lab3.Web.Migrations
                     b.ToTable("Episodes");
                 });
 
+            modelBuilder.Entity("Lab3.Web.Data.EpisodeWatch", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<int>("EpisodeId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("WatchedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "EpisodeId");
+
+                    b.HasIndex("EpisodeId");
+
+                    b.ToTable("EpisodeWatches");
+                });
+
             modelBuilder.Entity("Lab3.Web.Data.ImportJob", b =>
                 {
                     b.Property<int>("Id")
@@ -830,6 +848,25 @@ namespace Lab3.Web.Migrations
                     b.Navigation("Title");
                 });
 
+            modelBuilder.Entity("Lab3.Web.Data.EpisodeWatch", b =>
+                {
+                    b.HasOne("Lab3.Web.Data.Episode", "Episode")
+                        .WithMany()
+                        .HasForeignKey("EpisodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Lab3.Web.Data.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Episode");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Lab3.Web.Data.ImportJob", b =>
                 {
                     b.HasOne("Lab3.Web.Data.ApplicationUser", "User")
@@ -923,7 +960,7 @@ namespace Lab3.Web.Migrations
             modelBuilder.Entity("Lab3.Web.Data.ReviewComment", b =>
                 {
                     b.HasOne("Lab3.Web.Data.Review", "Review")
-                        .WithMany()
+                        .WithMany("Comments")
                         .HasForeignKey("ReviewId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1091,6 +1128,8 @@ namespace Lab3.Web.Migrations
 
             modelBuilder.Entity("Lab3.Web.Data.Review", b =>
                 {
+                    b.Navigation("Comments");
+
                     b.Navigation("Likes");
                 });
 

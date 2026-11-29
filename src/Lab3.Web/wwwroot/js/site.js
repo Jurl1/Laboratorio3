@@ -55,7 +55,7 @@
           status: select.value || null,
         });
         previous = select.value;
-        if (feedback) feedback.textContent = select.value ? "Guardado ✓" : "Quitado de tus listas";
+        if (feedback) feedback.textContent = select.value ? "Guardado en tu watchlist ✓" : "Quitado de tu watchlist";
       } catch (err) {
         select.value = previous;
         if (err.message !== "login" && feedback) feedback.textContent = "No se pudo guardar.";
@@ -276,6 +276,75 @@
     });
 
     document.addEventListener("click", (e) => { if (!wrap.contains(e.target)) close(); });
+  });
+
+  // ---------- Episodios vistos (✓ como en Jellyfin) ----------
+  async function setWatched(tmdbId, season, episode, visto) {
+    const res = await fetch("/api/visto", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "RequestVerificationToken": token, "Content-Type": "application/json" },
+      body: JSON.stringify({ tmdbId, temporada: season, episodio: episode, visto }),
+    });
+    if (res.redirected) { window.location.href = res.url; throw new Error("login"); }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  function updateSeasonProgress(vistos, total) {
+    const box = document.querySelector("[data-season-progress]");
+    if (!box) return;
+    box.querySelector("[data-watched-count]").textContent = vistos;
+    const bar = box.querySelector("[data-watched-bar]");
+    bar.className = bar.className.replace(/w-pct-\d+/, `w-pct-${Math.round((vistos * 100) / Math.max(total, 1) / 5) * 5}`);
+    const all = box.querySelector("[data-watch-season]");
+    if (all) {
+      const done = vistos >= total;
+      all.dataset.all = String(done);
+      all.textContent = done ? "Desmarcar temporada" : "✓ Marcar temporada como vista";
+    }
+  }
+
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-watch-toggle]");
+    if (!btn || btn.classList.contains("busy")) return;
+    e.preventDefault();
+    const next = btn.getAttribute("aria-pressed") !== "true";
+    btn.classList.add("busy");
+    try {
+      const data = await setWatched(Number(btn.dataset.tmdbId), Number(btn.dataset.season), Number(btn.dataset.episode), next);
+      btn.setAttribute("aria-pressed", String(data.visto));
+      btn.classList.toggle("on", data.visto);
+      // Botón grande de la página del episodio.
+      if (btn.classList.contains("watch-big")) {
+        btn.classList.toggle("btn-success", data.visto);
+        btn.classList.toggle("btn-outline-success", !data.visto);
+        btn.querySelector("[data-watch-label]").textContent = data.visto ? "✓ Visto" : "Marcar como visto";
+      } else {
+        btn.title = data.visto ? "Visto: click para desmarcar" : "Marcar como visto";
+        btn.closest(".episode-item")?.classList.toggle("is-watched", data.visto);
+      }
+      updateSeasonProgress(data.vistos, data.total);
+    } catch (err) {
+      if (err.message !== "login") alert("No se pudo guardar. Probá de nuevo.");
+    } finally {
+      btn.classList.remove("busy");
+    }
+  });
+
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-watch-season]");
+    if (!btn || btn.disabled) return;
+    const marking = btn.dataset.all !== "true";
+    if (!marking && !confirm("¿Desmarcar todos los episodios de la temporada?")) return;
+    btn.disabled = true;
+    try {
+      await setWatched(Number(btn.dataset.tmdbId), Number(btn.dataset.season), null, marking);
+      window.location.reload(); // la temporada puede tener muchas páginas: se recarga
+    } catch (err) {
+      if (err.message !== "login") alert("No se pudo guardar. Probá de nuevo.");
+      btn.disabled = false;
+    }
   });
 
   // ---------- Selects que navegan (temporada, orden de episodios, parte) ----------

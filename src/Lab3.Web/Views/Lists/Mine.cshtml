@@ -1,11 +1,14 @@
 @model List<ListSummary>
 @{
-    ViewData["Title"] = "Mis listas";
+    ViewData["Title"] = "Mis listas personalizadas";
     var form = new ListFormViewModel();
 }
 
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <h1 class="h3 mb-0">Mis listas</h1>
+    <div>
+        <h1 class="h3 mb-0">Mis listas personalizadas</h1>
+        <p class="small text-body-secondary mb-0">Listas con nombre, en el orden que quieras (ej: “Mejores de 2026”). Para el estado de cada título usá tu watchlist.</p>
+    </div>
     <a class="small" href="/mis-listas">Ir a mi watchlist (pendientes, viendo, vistos) →</a>
 </div>
 
@@ -33,7 +36,7 @@
 
 @if (Model.Count == 0)
 {
-    <p class="text-body-secondary">Todavía no tenés listas. Creá una arriba o desde la página de cualquier título con “Agregar a una lista”.</p>
+    <p class="text-body-secondary">Todavía no tenés listas. Creá una arriba o desde la página de cualquier título con “Agregar a una lista personalizada”.</p>
 }
 else
 {

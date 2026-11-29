@@ -39,10 +39,15 @@ public class EpisodesController(ICatalogService catalog, AppDbContext db, TimePr
         catch (CatalogUnavailableException) { }
 
         var baseUrl = Display.SeasonUrl(id, season) + (q.Length > 0 ? $"?q={Uri.EscapeDataString(q)}" : "");
+        var today = Display.Today(clock);
+        var me = User.UserId();
         return View(new SeasonViewModel
         {
             Series = series!,
             Season = seasonDetail,
+            ReleasedCount = seasonDetail.Episodes.Count(e => Release.IsReleased(e.AirDate, today)),
+            WatchedCount = me is null ? 0 : await db.EpisodeWatches.CountAsync(w => w.UserId == me
+                && w.Episode.Title.TmdbType == TmdbType.Tv && w.Episode.Title.TmdbId == id && w.Episode.SeasonNumber == season, ct),
             Groups = groups,
             List = await ListAsync(series!, matches, seasonDetail.PosterPath, pagina, q, baseUrl, ct),
         });
@@ -120,6 +125,9 @@ public class EpisodesController(ICatalogService catalog, AppDbContext db, TimePr
             Previous = index > 0 ? seasonDetail.Episodes[index - 1] : null,
             Next = index < seasonDetail.Episodes.Count - 1 ? seasonDetail.Episodes[index + 1] : null,
             Credits = credits,
+            Watched = me is not null && await db.EpisodeWatches.AnyAsync(w => w.UserId == me
+                && w.Episode.Title.TmdbType == TmdbType.Tv && w.Episode.Title.TmdbId == id
+                && w.Episode.SeasonNumber == season && w.Episode.EpisodeNumber == episode, ct),
             CommunityAverage = summary.Average,
             CommunityCount = summary.Count,
             Summary = summary,
@@ -157,6 +165,15 @@ public class EpisodesController(ICatalogService catalog, AppDbContext db, TimePr
                 .ToListAsync(ct))
               .ToDictionary(x => (x.SeasonNumber, x.EpisodeNumber), x => x.Rating);
 
+        var watched = me is null
+            ? []
+            : (await db.EpisodeWatches
+                .Where(w => w.UserId == me && w.Episode.Title.TmdbType == TmdbType.Tv && w.Episode.Title.TmdbId == id
+                            && seasons.Contains(w.Episode.SeasonNumber))
+                .Select(w => new { w.Episode.SeasonNumber, w.Episode.EpisodeNumber })
+                .ToListAsync(ct))
+              .Select(w => (w.SeasonNumber, w.EpisodeNumber)).ToHashSet();
+
         var today = Display.Today(clock);
         return new EpisodeListViewModel
         {
@@ -172,7 +189,8 @@ public class EpisodesController(ICatalogService catalog, AppDbContext db, TimePr
                 stats.TryGetValue((e.Season, e.Number), out var s) ? Math.Round(s.Avg, 1) : null,
                 stats.TryGetValue((e.Season, e.Number), out var s2) ? s2.Count : 0,
                 mine.TryGetValue((e.Season, e.Number), out var r) ? r : null,
-                Release.IsReleased(e.AirDate, today))).ToList(),
+                Release.IsReleased(e.AirDate, today),
+                watched.Contains((e.Season, e.Number)))).ToList(),
         };
     }
 

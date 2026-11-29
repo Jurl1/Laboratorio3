@@ -20,6 +20,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<ReviewComment> ReviewComments => Set<ReviewComment>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<ImportJob> ImportJobs => Set<ImportJob>();
+    public DbSet<EpisodeWatch> EpisodeWatches => Set<EpisodeWatch>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -169,6 +170,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(j => j.Error).HasMaxLength(500);
             e.HasIndex(j => j.Status);
             e.HasOne(j => j.User).WithMany().HasForeignKey(j => j.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<EpisodeWatch>(e =>
+        {
+            e.HasKey(w => new { w.UserId, w.EpisodeId });
+            e.HasIndex(w => w.EpisodeId);
+            e.HasOne(w => w.User).WithMany().HasForeignKey(w => w.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(w => w.Episode).WithMany().HasForeignKey(w => w.EpisodeId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<ApiCacheEntry>(e =>

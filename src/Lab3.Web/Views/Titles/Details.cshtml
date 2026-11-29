@@ -84,9 +84,9 @@
 
                     @if (signedIn)
                     {
-                        <label class="visually-hidden" for="bookmark-select">Guardar en mis listas</label>
+                        <label class="small text-body-secondary" for="bookmark-select" title="Tu estado con este título: alimenta “Mi watchlist”, “Lo que se viene” y las estadísticas">Watchlist</label>
                         <select id="bookmark-select" class="form-select w-auto" data-bookmark data-tipo="@d.Type.Slug()" data-tmdb-id="@d.TmdbId">
-                            <option value="" selected="@(Model.MyBookmark is null)">＋ Guardar en mis listas</option>
+                            <option value="" selected="@(Model.MyBookmark is null)">＋ Agregar a mi watchlist</option>
                             @foreach (var s in statuses)
                             {
                                 <option value="@s" selected="@(Model.MyBookmark == s)">@Display.StatusLabel(s)</option>
@@ -96,7 +96,7 @@
                     }
                     else
                     {
-                        <a class="btn btn-outline-secondary" href="@loginUrl">＋ Guardar en mis listas</a>
+                        <a class="btn btn-outline-secondary" href="@loginUrl">＋ Agregar a mi watchlist</a>
                     }
 
                     @if (d.ImdbId is not null)
@@ -155,6 +155,10 @@
                         <div class="text-body-secondary">
                             @s.EpisodeCount @(s.EpisodeCount == 1 ? "episodio" : "episodios")@(s.AirDate is { } ad ? $" · {ad.Year}" : "")
                         </div>
+                        @if (Model.WatchedBySeason.TryGetValue(s.Number, out var seen) && seen > 0)
+                        {
+                            <div class="small @(seen >= s.EpisodeCount ? "text-success" : "text-warning")">✓ @seen/@s.EpisodeCount vistos</div>
+                        }
                     </div>
                 </a>
             }
@@ -312,11 +316,12 @@
         {
             <div class="card mb-4 my-actions">
                 <div class="card-body">
-                    <h2 class="h6 mb-3">Tus listas y diario</h2>
+                    <h2 class="h6 mb-1">Listas personalizadas y diario</h2>
+                    <p class="small text-body-secondary mb-3">Tus propias listas (ej: “Para ver con amigos”). Un título puede estar en varias.</p>
                     <form method="post" action="/listas/agregar" class="mb-3" asp-antiforgery="true">
                         <input type="hidden" name="Tipo" value="@d.Type.Slug()" />
                         <input type="hidden" name="TmdbId" value="@d.TmdbId" />
-                        <label class="form-label small" for="add-list">Agregar a una lista</label>
+                        <label class="form-label small" for="add-list">Agregar a una lista personalizada</label>
                         <div class="input-group input-group-sm">
                             <select class="form-select" id="add-list" name="ListId">
                                 @foreach (var (lid, lname) in Model.MyLists)
@@ -346,7 +351,7 @@
                             </div>
                         </form>
                     }
-                    <div class="small mt-2"><a href="/listas">Mis listas</a> · <a href="/diario">Mi diario</a></div>
+                    <div class="small mt-2"><a href="/listas">Mis listas personalizadas</a> · <a href="/diario">Mi diario</a></div>
                 </div>
             </div>
         }

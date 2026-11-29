@@ -5,7 +5,10 @@
 }
 
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <h1 class="h3 mb-0">Mi watchlist</h1>
+    <div>
+        <h1 class="h3 mb-0">Mi watchlist</h1>
+        <p class="small text-body-secondary mb-0">El estado de cada título para vos: pendiente, viendo, visto o abandonado.</p>
+    </div>
     <span class="small"><a href="/listas">Mis listas personalizadas</a> · <a href="/proximamente">Lo que se viene</a></span>
 </div>
 
@@ -29,7 +32,7 @@
 @if (Model.Items.Count == 0)
 {
     <p class="text-body-secondary">
-        No hay títulos en esta lista. Abrí una película, serie o anime y usá “Guardar en mis listas”.
+        No hay títulos en esta lista. Abrí una película, serie o anime y usá “＋ Agregar a mi watchlist”.
     </p>
     <a class="btn btn-outline-warning" href="/">Explorar títulos</a>
 }

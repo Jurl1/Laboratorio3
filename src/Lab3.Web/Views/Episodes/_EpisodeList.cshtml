@@ -4,6 +4,7 @@
     // Imagen de reemplazo si TMDB no tiene la del episodio: fondo de la serie → póster de la temporada.
     var fallback = Display.Image(series.BackdropPath, "w300") ?? Display.Image(Model.SeasonPoster ?? series.PosterPath, "w342");
     string PageUrl(int p) => Model.BaseUrl + (Model.BaseUrl.Contains('?') ? "&" : "?") + $"pagina={p}";
+    var signedIn = User.Identity?.IsAuthenticated == true;
 }
 
 @if (Model.Rows.Count == 0)
@@ -27,8 +28,17 @@ else
             var e = row.Episode;
             var url = Display.EpisodeUrl(series.TmdbId, e.Season, e.Number);
             var still = Display.Image(e.StillPath, "w300");
-            <li class="mb-3">
-                <a class="episode-row card text-decoration-none" href="@url">
+            <li class="mb-3 position-relative episode-item @(row.Watched ? "is-watched" : "")">
+                @* El ✓ va fuera del <a> (un botón dentro de un link no es HTML válido). *@
+                @if (signedIn && row.IsReleased)
+                {
+                    <button type="button" class="watch-toggle @(row.Watched ? "on" : "")" data-watch-toggle
+                            data-tmdb-id="@series.TmdbId" data-season="@e.Season" data-episode="@e.Number"
+                            aria-pressed="@(row.Watched ? "true" : "false")"
+                            title="@(row.Watched ? "Visto: click para desmarcar" : "Marcar como visto")"
+                            aria-label="@(row.Watched ? "Desmarcar" : "Marcar") @Display.EpisodeCode(e.Season, e.Number) como visto">✓</button>
+                }
+                <a class="episode-row card text-decoration-none @(signedIn && row.IsReleased ? "has-watch" : "")" href="@url">
                     <div class="row g-0">
                         <div class="col-12 col-sm-4 col-lg-3 position-relative">
                             <div class="episode-still ratio ratio-16x9 rounded-start overflow-hidden">

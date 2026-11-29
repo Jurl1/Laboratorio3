@@ -33,7 +33,18 @@
         </p>
         @if (season.Overview is not null)
         {
-            <p class="season-overview mb-0">@season.Overview</p>
+            <p class="season-overview mb-2">@season.Overview</p>
+        }
+        @if (User.Identity?.IsAuthenticated == true && Model.ReleasedCount > 0)
+        {
+            <div class="d-flex flex-wrap align-items-center gap-2 season-progress" data-season-progress data-total="@Model.ReleasedCount">
+                <span class="small">Viste <strong class="text-warning" data-watched-count>@Model.WatchedCount</strong> de @Model.ReleasedCount</span>
+                <span class="rating-bar season-progress-bar"><span class="rating-bar-fill w-pct-@((int)Math.Round(Model.WatchedCount * 100.0 / Model.ReleasedCount / 5) * 5)" data-watched-bar></span></span>
+                <button type="button" class="btn btn-sm btn-outline-warning" data-watch-season data-tmdb-id="@series.TmdbId" data-season="@season.Number"
+                        data-all="@(Model.WatchedCount >= Model.ReleasedCount ? "true" : "false")">
+                    @(Model.WatchedCount >= Model.ReleasedCount ? "Desmarcar temporada" : "✓ Marcar temporada como vista")
+                </button>
+            </div>
         }
     </div>
 </section>

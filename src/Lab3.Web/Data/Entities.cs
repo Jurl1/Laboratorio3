@@ -302,3 +302,13 @@ public class ImportJob
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? FinishedAt { get; set; }
 }
+
+/// <summary>Episodio marcado como visto por un usuario (el ✓ de cada episodio, como en Jellyfin).</summary>
+public class EpisodeWatch
+{
+    public string UserId { get; set; } = "";
+    public ApplicationUser User { get; set; } = null!;
+    public int EpisodeId { get; set; }
+    public Episode Episode { get; set; } = null!;
+    public DateTime WatchedAt { get; set; } = DateTime.UtcNow;
+}

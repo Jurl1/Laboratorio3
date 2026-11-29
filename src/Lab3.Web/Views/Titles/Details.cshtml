@@ -118,6 +118,22 @@
                     </a>
                 }
 
+                @{
+                    // Progreso total de la serie: episodios vistos de todas las temporadas (sin "Especiales").
+                    var totalEpisodes = d.SeasonList.Where(x => x.Number > 0).Sum(x => x.EpisodeCount);
+                    var watchedEpisodes = Model.WatchedBySeason.Where(x => x.Key > 0).Sum(x => x.Value);
+                }
+                @if (totalEpisodes > 0 && watchedEpisodes > 0)
+                {
+                    var pct = Math.Min(100, (int)Math.Round(watchedEpisodes * 100.0 / totalEpisodes / 5) * 5);
+                    <div class="series-progress mt-3" data-series-progress>
+                        <div class="small mb-1">
+                            Viste <strong class="text-warning">@watchedEpisodes de @totalEpisodes</strong> episodios
+                            @if (watchedEpisodes >= totalEpisodes) { <span class="badge text-bg-success ms-1">¡Completa!</span> }
+                        </div>
+                        <div class="rating-bar series-progress-bar"><span class="rating-bar-fill w-pct-@pct"></span></div>
+                    </div>
+                }
                 <partial name="_QuickRating" model="new QuickRatingModel(d.Type.Slug(), d.TmdbId, null, null, Model.MyReview?.Rating, Model.IsReleased, loginUrl)" />
 
                 @if (Model.MyReview is { } mine)

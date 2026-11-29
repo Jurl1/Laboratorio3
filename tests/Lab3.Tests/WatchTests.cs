@@ -44,7 +44,10 @@ public class WatchTests
         html = await a.GetStringAsync(Season1);
         Assert.Contains("is-watched", html);
         Assert.Contains("data-watched-count>1</strong>", html);
-        Assert.Contains("✓ 1/3 vistos", await a.GetStringAsync("/titulo/serie/1396"));
+        var seriesPage = await a.GetStringAsync("/titulo/serie/1396");
+        Assert.Contains("✓ 1/3 vistos", seriesPage);
+        // Total de la serie: temporadas 1 (3) + 2 (1); los especiales no cuentan.
+        Assert.Contains("Viste <strong class=\"text-warning\">1 de 4</strong> episodios", seriesPage);
         Assert.Contains("✓ Visto", await a.GetStringAsync(Season1 + "/episodio/1"));
 
         // Marcar dos veces no duplica; desmarcar lo saca.

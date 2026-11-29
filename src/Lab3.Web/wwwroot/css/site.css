@@ -473,3 +473,5 @@ html { font-size: 15px; }
 .episode-item.is-watched .episode-still img { opacity: .55; }
 .season-progress-bar { width: 8rem; }
 @media (max-width: 575.98px) { .watch-toggle { top: 1.25rem; transform: none; } }
+
+.series-progress-bar { max-width: 22rem; }

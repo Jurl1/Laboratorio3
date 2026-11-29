@@ -44,6 +44,7 @@ public class Title
 
     public List<Review> Reviews { get; set; } = [];
     public List<Bookmark> Bookmarks { get; set; } = [];
+    public List<Episode> Episodes { get; set; } = [];
 
     public bool IsReleased(DateOnly today) => Release.IsReleased(ReleaseDate, today);
 }
@@ -63,6 +64,10 @@ public class Review
     public int TitleId { get; set; }
     public Title Title { get; set; } = null!;
 
+    /// <summary>Null: review de la película o serie completa. Con valor: review de un episodio.</summary>
+    public int? EpisodeId { get; set; }
+    public Episode? Episode { get; set; }
+
     /// <summary>Puntaje de 1 a 10.</summary>
     public int Rating { get; set; }
     public string Body { get; set; } = "";
@@ -71,6 +76,25 @@ public class Review
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     public List<ReviewLike> Likes { get; set; } = [];
+}
+
+/// <summary>
+/// Episodio de una serie. Igual que Title: se crea la primera vez que alguien lo reseña.
+/// La lista completa de episodios sale de TMDB (cacheada), no de esta tabla.
+/// </summary>
+public class Episode
+{
+    public int Id { get; set; }
+    public int TitleId { get; set; }
+    public Title Title { get; set; } = null!;
+    public int SeasonNumber { get; set; }
+    public int EpisodeNumber { get; set; }
+    public string Name { get; set; } = "";
+    public DateOnly? AirDate { get; set; }
+    public string? StillPath { get; set; }
+    public DateTime LastSyncedAt { get; set; }
+
+    public List<Review> Reviews { get; set; } = [];
 }
 
 public class ReviewLike

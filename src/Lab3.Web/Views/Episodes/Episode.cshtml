@@ -1,0 +1,164 @@
+@model EpisodeViewModel
+@{
+    var series = Model.Series;
+    var e = Model.Episode;
+    var code = Display.EpisodeCode(e.Season, e.Number);
+    ViewData["Title"] = $"{series.Name} · {code} · {e.Name}";
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var url = Model.Url;
+    var loginUrl = "/cuenta/login?returnUrl=" + Uri.EscapeDataString(url);
+    var seriesUrl = Display.TitleUrl(TmdbType.Tv, series.TmdbId);
+    var still = Display.Image(e.StillPath, "w780");
+}
+
+<nav aria-label="Ubicación" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="@seriesUrl">@series.Name</a></li>
+        <li class="breadcrumb-item"><a href="@Display.SeasonUrl(series.TmdbId, e.Season)">@Model.Season.Name</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Episodio @e.Number</li>
+    </ol>
+</nav>
+
+<section class="title-hero rounded-4 mb-4 @(still is null ? "no-backdrop" : "")">
+    @if (Display.Image(series.BackdropPath, "w1280") is { } backdrop)
+    {
+        <img class="title-hero-bg" src="@backdrop" alt="" aria-hidden="true" />
+    }
+    <div class="title-hero-content p-3 p-md-4">
+        <div class="row g-4">
+            <div class="col-12 col-md-5">
+                <div class="ratio ratio-16x9 rounded overflow-hidden shadow episode-still">
+                    @if (still is not null)
+                    {
+                        <img src="@still" alt="Imagen de @e.Name" />
+                    }
+                    else
+                    {
+                        <div class="poster-placeholder">@code</div>
+                    }
+                </div>
+            </div>
+            <div class="col-12 col-md-7">
+                <div class="mb-2">
+                    <span class="badge text-bg-warning">@code</span>
+                    <a class="badge text-bg-secondary text-decoration-none" href="@seriesUrl">@series.Name</a>
+                </div>
+                <h1 class="h2 fw-bold mb-1">@e.Name</h1>
+                <p class="text-body-secondary small mb-3">
+                    @if (e.AirDate is { } d) { <span>@Display.LongDate(d)</span> }
+                    @if (e.RuntimeMinutes is { } rt) { <span> · @rt min</span> }
+                </p>
+
+                <div class="d-flex flex-wrap gap-3 mb-3 scores">
+                    <div class="score-box">
+                        <div class="score-value">@(Model.CommunityAverage?.ToString("0.0") ?? "—")</div>
+                        <div class="small text-body-secondary">Comunidad Lab3 · @Model.CommunityCount @(Model.CommunityCount == 1 ? "review" : "reviews")</div>
+                    </div>
+                    <div class="score-box">
+                        <div class="score-value">@(e.VoteAverage > 0 ? e.VoteAverage.ToString("0.0") : "—")</div>
+                        <div class="small text-body-secondary">TMDB · @e.VoteCount.ToString("N0") votos</div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    @if (!Model.IsReleased)
+                    {
+                        <span class="badge text-bg-info fs-6 fw-normal py-2" data-unreleased>
+                            @(e.AirDate is { } ad ? $"Se emite el {Display.LongDate(ad)}" : "Sin fecha de emisión")
+                        </span>
+                    }
+                    else if (Model.MyReview is null)
+                    {
+                        <a class="btn btn-warning" href="@(signedIn ? url + "/review" : loginUrl)">✎ Escribir review del episodio</a>
+                    }
+                    else
+                    {
+                        <a class="btn btn-outline-warning" href="@url/review">✎ Editar mi review</a>
+                    }
+                </div>
+
+                @if (Model.MyReview is { } mine)
+                {
+                    <partial name="_MyReview" model="mine" />
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="d-flex justify-content-between gap-2 mb-4 episode-nav">
+    @if (Model.Previous is { } prev)
+    {
+        <a class="btn btn-outline-secondary btn-sm text-truncate" href="@Display.EpisodeUrl(series.TmdbId, prev.Season, prev.Number)">
+            ← @Display.EpisodeCode(prev.Season, prev.Number) · @prev.Name
+        </a>
+    }
+    else
+    {
+        <span></span>
+    }
+    @if (Model.Next is { } next)
+    {
+        <a class="btn btn-outline-secondary btn-sm text-truncate" href="@Display.EpisodeUrl(series.TmdbId, next.Season, next.Number)">
+            @Display.EpisodeCode(next.Season, next.Number) · @next.Name →
+        </a>
+    }
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        @if (e.Overview is not null)
+        {
+            <h2 class="h5">Sinopsis</h2>
+            <p class="mb-4">@e.Overview</p>
+        }
+
+        <h2 class="h5" id="reviews">
+            Reviews del episodio <span class="badge text-bg-secondary">@Model.CommunityCount</span>
+        </h2>
+        @if (Model.Reviews.Count == 0)
+        {
+            @if (!Model.IsReleased)
+            {
+                <p class="text-body-secondary">Las reviews se habilitan cuando se emita.</p>
+            }
+            else
+            {
+                <p class="text-body-secondary">Todavía no hay reviews de este episodio.
+                    <a href="@(signedIn ? url + "/review" : loginUrl)">Escribí la primera</a>.
+                </p>
+            }
+        }
+        else
+        {
+            @foreach (var r in Model.Reviews)
+            {
+                <partial name="_ReviewCard" model="r" />
+            }
+        }
+    </div>
+
+    <aside class="col-lg-4">
+        <div class="card">
+            <div class="card-body">
+                <h2 class="h6 mb-3">@Model.Season.Name</h2>
+                <ol class="list-unstyled small mb-0 season-mini-list">
+                    @foreach (var other in Model.Season.Episodes)
+                    {
+                        var isCurrent = other.Number == e.Number;
+                        <li class="@(isCurrent ? "fw-semibold" : "")">
+                            @if (isCurrent)
+                            {
+                                <span class="text-warning" aria-current="page">@other.Number. @other.Name</span>
+                            }
+                            else
+                            {
+                                <a class="link-body-emphasis text-decoration-none" href="@Display.EpisodeUrl(series.TmdbId, other.Season, other.Number)">@other.Number. @other.Name</a>
+                            }
+                        </li>
+                    }
+                </ol>
+            </div>
+        </div>
+    </aside>
+</div>

@@ -78,8 +78,45 @@ public static class TmdbMapper
                 MapProviders(providers.Flatrate),
                 MapProviders(providers.Rent),
                 MapProviders(providers.Buy)),
-            Related(item, type));
+            Related(item, type),
+            type == TmdbType.Tv ? Seasons(item) : []);
     }
+
+    /// <summary>Temporadas en orden; los "Especiales" (temporada 0) al final.</summary>
+    public static List<SeasonSummary> Seasons(TmdbItem item) =>
+        item.Seasons?
+            .Where(s => s.EpisodeCount > 0)
+            .OrderBy(s => s.SeasonNumber == 0 ? int.MaxValue : s.SeasonNumber)
+            .Select(s => new SeasonSummary(
+                s.SeasonNumber,
+                NullIfEmpty(s.Name) ?? SeasonName(s.SeasonNumber),
+                s.EpisodeCount,
+                DateOf(s.AirDate),
+                s.PosterPath))
+            .ToList() ?? [];
+
+    public static SeasonDetail ToSeason(TmdbSeason s, int tvId) => new(
+        tvId,
+        s.SeasonNumber,
+        NullIfEmpty(s.Name) ?? SeasonName(s.SeasonNumber),
+        NullIfEmpty(s.Overview),
+        DateOf(s.AirDate),
+        s.PosterPath,
+        s.Episodes
+            .OrderBy(e => e.EpisodeNumber)
+            .Select(e => new EpisodeSummary(
+                e.SeasonNumber,
+                e.EpisodeNumber,
+                NullIfEmpty(e.Name) ?? $"Episodio {e.EpisodeNumber}",
+                NullIfEmpty(e.Overview),
+                DateOf(e.AirDate),
+                e.StillPath,
+                e.Runtime is > 0 ? e.Runtime : null,
+                Math.Round(e.VoteAverage, 1),
+                e.VoteCount))
+            .ToList());
+
+    public static string SeasonName(int number) => number == 0 ? "Especiales" : $"Temporada {number}";
 
     /// <summary>
     /// Títulos relacionados: primero "recommendations" (lo que ve la gente que vio este título),

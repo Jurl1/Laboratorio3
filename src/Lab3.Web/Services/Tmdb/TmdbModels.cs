@@ -41,6 +41,8 @@ public sealed class TmdbItem
     public int? Runtime { get; set; }
     public List<int>? EpisodeRunTime { get; set; }
     public int? NumberOfSeasons { get; set; }
+    /// <summary>Solo series: resumen de cada temporada (sin episodios).</summary>
+    public List<TmdbSeasonSummary>? Seasons { get; set; }
     public string? ImdbId { get; set; }
 
     // append_to_response
@@ -120,4 +122,37 @@ public sealed class TmdbKeywords
     // Películas devuelven "keywords", series devuelven "results".
     public List<TmdbGenre>? Keywords { get; set; }
     public List<TmdbGenre>? Results { get; set; }
+}
+
+public sealed class TmdbSeasonSummary
+{
+    public int SeasonNumber { get; set; }
+    public string? Name { get; set; }
+    public int EpisodeCount { get; set; }
+    public string? AirDate { get; set; }
+    public string? PosterPath { get; set; }
+}
+
+/// <summary>GET /tv/{id}/season/{n}: la temporada con todos sus episodios.</summary>
+public sealed class TmdbSeason
+{
+    public int SeasonNumber { get; set; }
+    public string? Name { get; set; }
+    public string? Overview { get; set; }
+    public string? AirDate { get; set; }
+    public string? PosterPath { get; set; }
+    public List<TmdbEpisode> Episodes { get; set; } = [];
+}
+
+public sealed class TmdbEpisode
+{
+    public int SeasonNumber { get; set; }
+    public int EpisodeNumber { get; set; }
+    public string? Name { get; set; }
+    public string? Overview { get; set; }
+    public string? AirDate { get; set; }
+    public string? StillPath { get; set; }
+    public int? Runtime { get; set; }
+    public double VoteAverage { get; set; }
+    public int VoteCount { get; set; }
 }

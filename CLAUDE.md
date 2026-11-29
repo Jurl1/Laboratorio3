@@ -125,6 +125,7 @@ docker compose -f deploy/docker-compose.yml logs -f app
 | 6 | YouTube extra: pestaña "Videos" | ✅ Online: pestaña Videos trae reviews reales de YouTube |
 | 7 | Pulido: responsive, "Acerca de", errores amigables | 🧪 Hecho. Revisado en navegador con datos falsos |
 | 8 | Hardening y entrega: checklist de seguridad, backup, README, datos demo | 🧪 CSP/headers, rate limit, keys en volumen, servicio `backup`, README, `Demo__Seed`. Falta probar backup/restore en el server |
+| Extra | Series: temporadas, episodios y reviews por episodio (`/titulo/serie/{id}/temporada/{n}/episodio/{e}`) | 🧪 Código + tests OK. Falta deploy |
 
 ## Pendientes a confirmar
 

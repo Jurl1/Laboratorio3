@@ -20,7 +20,7 @@ public sealed class MyRatings(AppDbContext db, IHttpContextAccessor http)
             _ratings = me is null
                 ? []
                 : (await db.Reviews
-                    .Where(r => r.UserId == me)
+                    .Where(r => r.UserId == me && r.EpisodeId == null)
                     .Select(r => new { r.Title.TmdbType, r.Title.TmdbId, r.Rating })
                     .ToListAsync())
                     .ToDictionary(x => (x.TmdbType, x.TmdbId), x => x.Rating);

@@ -22,6 +22,8 @@ public interface ITmdbClient
     Task<TmdbPage> SearchMultiAsync(string query, int page, CancellationToken ct = default);
     /// <summary>Devuelve null si TMDB responde 404.</summary>
     Task<TmdbItem?> GetDetailAsync(TmdbType type, int id, CancellationToken ct = default);
+    /// <summary>Temporada de una serie con sus episodios. Null si no existe.</summary>
+    Task<TmdbSeason?> GetSeasonAsync(int tvId, int season, CancellationToken ct = default);
 }
 
 /// <summary>El catálogo no se puede consultar (falta el token o TMDB falló).</summary>
@@ -52,6 +54,9 @@ public sealed class TmdbClient(HttpClient http, IOptions<TmdbOptions> options, I
                   "&include_video_language=es,en,null";
         return await GetAsync<TmdbItem>(url, ct, allowNotFound: true);
     }
+
+    public Task<TmdbSeason?> GetSeasonAsync(int tvId, int season, CancellationToken ct = default) =>
+        GetAsync<TmdbSeason>($"tv/{tvId}/season/{season}?language={_opt.Language}", ct, allowNotFound: true);
 
     private async Task<TmdbPage> GetPageAsync(string url, CancellationToken ct) =>
         await GetAsync<TmdbPage>(url, ct, allowNotFound: false) ?? new TmdbPage();

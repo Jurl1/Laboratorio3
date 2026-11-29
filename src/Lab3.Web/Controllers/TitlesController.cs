@@ -43,7 +43,7 @@ public class TitlesController(
         var me = User.UserId();
 
         var reviews = await db.Reviews
-            .Where(r => r.TitleId == title.Id)
+            .Where(r => r.TitleId == title.Id && r.EpisodeId == null)
             .OrderByDescending(r => r.Likes.Count)
             .ThenByDescending(r => r.CreatedAt)
             .ToItems(me)
@@ -87,7 +87,7 @@ public class TitlesController(
         if (NotReleased(title) is { } blocked) return blocked;
 
         var me = User.UserId()!;
-        var existing = await db.Reviews.FirstOrDefaultAsync(r => r.UserId == me && r.TitleId == title.Id, ct);
+        var existing = await db.Reviews.FirstOrDefaultAsync(r => r.UserId == me && r.TitleId == title.Id && r.EpisodeId == null, ct);
 
         var model = FormFor(title);
         if (existing is not null)
@@ -110,7 +110,7 @@ public class TitlesController(
         if (NotReleased(title) is { } blocked) return blocked;
 
         var me = User.UserId()!;
-        var existing = await db.Reviews.FirstOrDefaultAsync(r => r.UserId == me && r.TitleId == title.Id, ct);
+        var existing = await db.Reviews.FirstOrDefaultAsync(r => r.UserId == me && r.TitleId == title.Id && r.EpisodeId == null, ct);
 
         if (!ModelState.IsValid)
         {
@@ -159,7 +159,7 @@ public class TitlesController(
         var me = User.UserId()!;
 
         var review = await db.Reviews
-            .FirstOrDefaultAsync(r => r.UserId == me && r.Title.TmdbType == type && r.Title.TmdbId == id, ct);
+            .FirstOrDefaultAsync(r => r.UserId == me && r.EpisodeId == null && r.Title.TmdbType == type && r.Title.TmdbId == id, ct);
         if (review is not null)
         {
             db.Reviews.Remove(review);
@@ -234,6 +234,7 @@ public class TitlesController(
 
     private static ReviewFormViewModel FormFor(Title title) => new()
     {
+        BaseUrl = Display.TitleUrl(title.TmdbType, title.TmdbId),
         Type = title.TmdbType,
         TmdbId = title.TmdbId,
         TitleName = title.Name,

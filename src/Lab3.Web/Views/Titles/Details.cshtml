@@ -47,7 +47,7 @@
                     }
                     @if (d.Seasons is > 0)
                     {
-                        <span> · @d.Seasons @(d.Seasons == 1 ? "temporada" : "temporadas")</span>
+                        <span>@(d.RuntimeMinutes is > 0 ? " · " : "")@d.Seasons @(d.Seasons == 1 ? "temporada" : "temporadas")</span>
                     }
                 </p>
                 @if (d.Tagline is not null)
@@ -107,33 +107,45 @@
 
                 @if (Model.MyReview is { } mine)
                 {
-                    var edited = mine.UpdatedAt > mine.CreatedAt.AddMinutes(1);
-                    <div class="my-review mt-4 p-3 rounded-3" data-my-review>
-                        <div class="d-flex align-items-center gap-2 mb-2">
-                            <span class="my-review-score" title="Tu puntaje">@mine.Rating<small>/10</small></span>
-                            <div class="small">
-                                <div class="fw-semibold">Tu review</div>
-                                <div class="text-body-secondary">
-                                    @Display.Date(mine.CreatedAt)@(edited ? " · editada" : "") · ♥ @mine.LikeCount
-                                    @if (mine.HasSpoilers)
-                                    {
-                                        <span class="badge text-bg-danger ms-1">Spoilers</span>
-                                    }
-                                </div>
-                            </div>
-                        </div>
-                        <p class="review-body my-review-body mb-2">@mine.Body</p>
-                        <div class="small">
-                            <a href="@url/review">Editar</a>
-                            <span class="text-body-secondary mx-1">·</span>
-                            <a href="#reviews" data-show-tab="#reviews">Ver todas las reviews</a>
-                        </div>
-                    </div>
+                    <partial name="_MyReview" model="mine" />
                 }
             </div>
         </div>
     </div>
 </section>
+
+@if (d.SeasonList.Count > 0)
+{
+    @* Temporadas de la serie: cada una lleva a la lista de episodios con sus reviews. *@
+    <section class="mb-4" aria-labelledby="temporadas-titulo">
+        <h2 class="h4 section-title" id="temporadas-titulo">
+            Temporadas <span class="text-body-secondary fs-6 fw-normal">· @d.SeasonList.Count</span>
+        </h2>
+        <div class="card-row season-row">
+            @foreach (var s in d.SeasonList)
+            {
+                <a class="title-card text-decoration-none" href="@Display.SeasonUrl(d.TmdbId, s.Number)">
+                    <div class="poster rounded">
+                        @if (Display.Image(s.PosterPath ?? d.PosterPath, "w342") is { } sp)
+                        {
+                            <img src="@sp" alt="Póster de @s.Name" loading="lazy" />
+                        }
+                        else
+                        {
+                            <div class="poster-placeholder">@s.Name</div>
+                        }
+                    </div>
+                    <div class="mt-2 small">
+                        <div class="text-body fw-semibold text-truncate">@s.Name</div>
+                        <div class="text-body-secondary">
+                            @s.EpisodeCount @(s.EpisodeCount == 1 ? "episodio" : "episodios")@(s.AirDate is { } ad ? $" · {ad.Year}" : "")
+                        </div>
+                    </div>
+                </a>
+            }
+        </div>
+    </section>
+}
 
 <div class="row g-4">
     <div class="col-lg-8">

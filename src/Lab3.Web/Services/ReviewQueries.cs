@@ -22,7 +22,10 @@ public static class ReviewQueries
             r.Title.TmdbType,
             r.Title.TmdbId,
             r.Title.Name,
-            r.Title.PosterPath));
+            r.Title.PosterPath,
+            r.Episode != null ? r.Episode.SeasonNumber : null,
+            r.Episode != null ? r.Episode.EpisodeNumber : null,
+            r.Episode != null ? r.Episode.Name : null));
 
     public static IQueryable<BookmarkItem> ToItems(this IQueryable<Bookmark> query) =>
         query.Select(b => new BookmarkItem(

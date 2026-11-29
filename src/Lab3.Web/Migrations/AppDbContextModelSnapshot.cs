@@ -143,6 +143,46 @@ namespace Lab3.Web.Migrations
                     b.ToTable("Bookmarks");
                 });
 
+            modelBuilder.Entity("Lab3.Web.Data.Episode", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly?>("AirDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("EpisodeNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("LastSyncedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("SeasonNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StillPath")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("TitleId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TitleId", "SeasonNumber", "EpisodeNumber")
+                        .IsUnique();
+
+                    b.ToTable("Episodes");
+                });
+
             modelBuilder.Entity("Lab3.Web.Data.Review", b =>
                 {
                     b.Property<int>("Id")
@@ -158,6 +198,9 @@ namespace Lab3.Web.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("EpisodeId")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("HasSpoilers")
                         .HasColumnType("boolean");
@@ -179,10 +222,19 @@ namespace Lab3.Web.Migrations
 
                     b.HasIndex("CreatedAt");
 
+                    b.HasIndex("EpisodeId");
+
                     b.HasIndex("TitleId");
 
+                    b.HasIndex("UserId", "EpisodeId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Reviews_UserId_EpisodeId")
+                        .HasFilter("\"EpisodeId\" IS NOT NULL");
+
                     b.HasIndex("UserId", "TitleId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_Reviews_UserId_TitleId")
+                        .HasFilter("\"EpisodeId\" IS NULL");
 
                     b.ToTable("Reviews", t =>
                         {
@@ -422,8 +474,24 @@ namespace Lab3.Web.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Lab3.Web.Data.Episode", b =>
+                {
+                    b.HasOne("Lab3.Web.Data.Title", "Title")
+                        .WithMany("Episodes")
+                        .HasForeignKey("TitleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Title");
+                });
+
             modelBuilder.Entity("Lab3.Web.Data.Review", b =>
                 {
+                    b.HasOne("Lab3.Web.Data.Episode", "Episode")
+                        .WithMany("Reviews")
+                        .HasForeignKey("EpisodeId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("Lab3.Web.Data.Title", "Title")
                         .WithMany("Reviews")
                         .HasForeignKey("TitleId")
@@ -435,6 +503,8 @@ namespace Lab3.Web.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Episode");
 
                     b.Navigation("Title");
 
@@ -518,6 +588,11 @@ namespace Lab3.Web.Migrations
                     b.Navigation("Reviews");
                 });
 
+            modelBuilder.Entity("Lab3.Web.Data.Episode", b =>
+                {
+                    b.Navigation("Reviews");
+                });
+
             modelBuilder.Entity("Lab3.Web.Data.Review", b =>
                 {
                     b.Navigation("Likes");
@@ -526,6 +601,8 @@ namespace Lab3.Web.Migrations
             modelBuilder.Entity("Lab3.Web.Data.Title", b =>
                 {
                     b.Navigation("Bookmarks");
+
+                    b.Navigation("Episodes");
 
                     b.Navigation("Reviews");
                 });

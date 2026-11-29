@@ -15,6 +15,10 @@ public interface ICatalogService
     /// <summary>Crea o actualiza la fila local del título (PLAN.md §5: se crea al abrirlo, reseñarlo o guardarlo).</summary>
     Task<Title?> EnsureTitleAsync(TmdbType type, int tmdbId, CancellationToken ct = default);
     Task<Title> SyncTitleAsync(TitleDetail detail, CancellationToken ct = default);
+    /// <summary>Temporada con sus episodios (cache 24 h). Null si no existe.</summary>
+    Task<SeasonDetail?> GetSeasonAsync(int tvId, int season, CancellationToken ct = default);
+    /// <summary>Crea o actualiza la fila local del episodio (se crea al reseñarlo o abrirlo).</summary>
+    Task<Episode> SyncEpisodeAsync(Title series, EpisodeSummary ep, CancellationToken ct = default);
 }
 
 /// <summary>Normaliza TMDB a DTOs, marca IsAnime y maneja el cache. Los controllers solo hablan con este servicio.</summary>
@@ -67,8 +71,8 @@ public sealed class CatalogService(
 
     public async Task<TitleDetail?> GetDetailAsync(TmdbType type, int tmdbId, CancellationToken ct = default)
     {
-        // v2: el DTO suma ReleaseDate. v3: similares desde "recommendations".
-        var key = $"tmdb:v3:{TmdbClient.Segment(type)}:{tmdbId}:{_opt.Language}:{_opt.WatchRegion}";
+        // v2: el DTO suma ReleaseDate. v3: similares desde "recommendations". v4: temporadas.
+        var key = $"tmdb:v4:{TmdbClient.Segment(type)}:{tmdbId}:{_opt.Language}:{_opt.WatchRegion}";
         // Un 404 también se cachea (como null) para no repetir el pedido a TMDB.
         var holder = await cache.GetOrCreateAsync(key, DetailTtl, async c =>
         {
@@ -128,6 +132,48 @@ public sealed class CatalogService(
         return title;
     }
 
+    public async Task<SeasonDetail?> GetSeasonAsync(int tvId, int season, CancellationToken ct = default)
+    {
+        if (season < 0 || season > 200) return null;
+        var key = $"tmdb:v1:tv:{tvId}:season:{season}:{_opt.Language}";
+        var holder = await cache.GetOrCreateAsync(key, DetailTtl, async c =>
+        {
+            var s = await tmdb.GetSeasonAsync(tvId, season, c);
+            return new SeasonHolder(s is null ? null : TmdbMapper.ToSeason(s, tvId));
+        }, ct);
+        return holder.Season;
+    }
+
+    public async Task<Episode> SyncEpisodeAsync(Title series, EpisodeSummary ep, CancellationToken ct = default)
+    {
+        var episode = await db.Episodes.FirstOrDefaultAsync(
+            e => e.TitleId == series.Id && e.SeasonNumber == ep.Season && e.EpisodeNumber == ep.Number, ct);
+        if (episode is not null && episode.LastSyncedAt > Now - DetailTtl)
+            return episode;
+
+        if (episode is null)
+        {
+            episode = new Episode { TitleId = series.Id, SeasonNumber = ep.Season, EpisodeNumber = ep.Number };
+            db.Episodes.Add(episode);
+        }
+        episode.Name = Truncate(ep.Name, 300);
+        episode.AirDate = ep.AirDate;
+        episode.StillPath = ep.StillPath;
+        episode.LastSyncedAt = Now;
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            db.ChangeTracker.Clear();
+            episode = await db.Episodes.FirstAsync(
+                e => e.TitleId == series.Id && e.SeasonNumber == ep.Season && e.EpisodeNumber == ep.Number, ct);
+        }
+        return episode;
+    }
+
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     private static List<TitleCard> Cards(TmdbPage page, TmdbType type, bool? forceAnime = null) =>
@@ -136,4 +182,5 @@ public sealed class CatalogService(
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max];
 
     private sealed record DetailHolder(TitleDetail? Detail);
+    private sealed record SeasonHolder(SeasonDetail? Season);
 }

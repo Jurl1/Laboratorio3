@@ -37,7 +37,31 @@ public record TitleDetail(
     bool IsAnime,
     List<CastMember> Cast,
     WatchProviders? Providers,
-    List<TitleCard> Similar);
+    List<TitleCard> Similar,
+    /// <summary>Solo series. Vacío para películas.</summary>
+    List<SeasonSummary> SeasonList);
+
+public record SeasonSummary(int Number, string Name, int EpisodeCount, DateOnly? AirDate, string? PosterPath);
+
+public record EpisodeSummary(
+    int Season,
+    int Number,
+    string Name,
+    string? Overview,
+    DateOnly? AirDate,
+    string? StillPath,
+    int? RuntimeMinutes,
+    double VoteAverage,
+    int VoteCount);
+
+public record SeasonDetail(
+    int TvId,
+    int Number,
+    string Name,
+    string? Overview,
+    DateOnly? AirDate,
+    string? PosterPath,
+    List<EpisodeSummary> Episodes);
 
 public record HomeLists(List<TitleCard> TrendingMovies, List<TitleCard> TrendingTv, List<TitleCard> Anime);
 

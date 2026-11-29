@@ -27,6 +27,10 @@
                     @if (showTitle)
                     {
                         <a class="fw-semibold" href="@Display.TitleUrl(Model.TitleType, Model.TitleTmdbId)">@Model.TitleName</a>
+                        @if (Model.IsEpisode)
+                        {
+                            <a class="badge text-bg-secondary text-decoration-none" href="@Model.TargetUrl" title="@Model.EpisodeName">@Model.EpisodeCode</a>
+                        }
                         <span class="text-body-secondary">·</span>
                     }
                     <a class="link-body-emphasis" href="/usuario/@Model.UserName">@Model.DisplayName</a>
@@ -51,8 +55,8 @@
                     @if (Model.IsMine)
                     {
                         <span class="text-body-secondary small">♥ <span>@Model.LikeCount</span></span>
-                        <a class="btn btn-sm btn-link px-1" href="@Display.TitleUrl(Model.TitleType, Model.TitleTmdbId)/review">Editar</a>
-                        <form method="post" action="@Display.TitleUrl(Model.TitleType, Model.TitleTmdbId)/review/borrar"
+                        <a class="btn btn-sm btn-link px-1" href="@Model.TargetUrl/review">Editar</a>
+                        <form method="post" action="@Model.TargetUrl/review/borrar"
                               data-confirm="¿Borrar tu review? No se puede deshacer." class="d-inline">
                             <button type="submit" class="btn btn-sm btn-link link-danger px-1">Borrar</button>
                         </form>
@@ -66,7 +70,7 @@
                     }
                     else
                     {
-                        <a class="btn btn-sm btn-outline-secondary" href="/cuenta/login?returnUrl=@Uri.EscapeDataString(Display.TitleUrl(Model.TitleType, Model.TitleTmdbId))"
+                        <a class="btn btn-sm btn-outline-secondary" href="/cuenta/login?returnUrl=@Uri.EscapeDataString(Model.TargetUrl)"
                            title="Entrá para dar like">♥ @Model.LikeCount</a>
                     }
                 </div>

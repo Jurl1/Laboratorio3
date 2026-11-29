@@ -85,6 +85,27 @@ public sealed class FakeTmdb : ITmdbClient
         VoteAverage = 8.9,
         VoteCount = 14000,
         NumberOfSeasons = 5,
+        Seasons =
+        [
+            new() { SeasonNumber = 0, Name = "Especiales", EpisodeCount = 2, AirDate = "2009-02-17" },
+            new() { SeasonNumber = 1, Name = "Temporada 1", EpisodeCount = 3, AirDate = "2008-01-20", PosterPath = "/bb-s1.jpg" },
+            new() { SeasonNumber = 2, Name = "Temporada 2", EpisodeCount = 1, AirDate = "2009-03-08" },
+        ],
+    };
+
+    /// <summary>Temporada 1 de Breaking Bad (el episodio 3 es "futuro" para probar la regla de estreno).</summary>
+    public static TmdbSeason BreakingBadSeason1() => new()
+    {
+        SeasonNumber = 1,
+        Name = "Temporada 1",
+        AirDate = "2008-01-20",
+        Overview = "Un profesor de química descubre que tiene cáncer.",
+        Episodes =
+        [
+            new() { SeasonNumber = 1, EpisodeNumber = 1, Name = "Piloto", AirDate = "2008-01-20", Runtime = 58, VoteAverage = 8.4, VoteCount = 300, StillPath = "/ep1.jpg", Overview = "Walter White empieza a cocinar." },
+            new() { SeasonNumber = 1, EpisodeNumber = 2, Name = "El gato está en la bolsa", AirDate = "2008-01-27", Runtime = 48, VoteAverage = 8.1, VoteCount = 250 },
+            new() { SeasonNumber = 1, EpisodeNumber = 3, Name = "Episodio del futuro", AirDate = "2099-01-01" },
+        ],
     };
 
     public Task<TmdbPage> GetTrendingAsync(TmdbType type, CancellationToken ct = default)
@@ -129,6 +150,18 @@ public sealed class FakeTmdb : ITmdbClient
             _ => null,
         };
         return Task.FromResult(item);
+    }
+
+    public Task<TmdbSeason?> GetSeasonAsync(int tvId, int season, CancellationToken ct = default)
+    {
+        Check();
+        TmdbSeason? s = (tvId, season) switch
+        {
+            (1396, 1) => BreakingBadSeason1(),
+            (1396, 2) => new TmdbSeason { SeasonNumber = 2, Name = "Temporada 2", Episodes = [new() { SeasonNumber = 2, EpisodeNumber = 1, Name = "Siete treinta y siete", AirDate = "2009-03-08" }] },
+            _ => null,
+        };
+        return Task.FromResult(s);
     }
 
     private void Check()

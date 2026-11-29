@@ -7,6 +7,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 {
     public DbSet<Title> Titles => Set<Title>();
     public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<Episode> Episodes => Set<Episode>();
     public DbSet<ReviewLike> ReviewLikes => Set<ReviewLike>();
     public DbSet<Bookmark> Bookmarks => Set<Bookmark>();
     public DbSet<ApiCacheEntry> ApiCache => Set<ApiCacheEntry>();
@@ -36,12 +37,30 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
         builder.Entity<Review>(e =>
         {
-            e.HasIndex(r => new { r.UserId, r.TitleId }).IsUnique();
+            // Una review por usuario por título (la de la serie o película completa)...
+            e.HasIndex(r => new { r.UserId, r.TitleId })
+                .IsUnique()
+                .HasFilter("\"EpisodeId\" IS NULL")
+                .HasDatabaseName("IX_Reviews_UserId_TitleId");
+            // ...y otra por cada episodio.
+            e.HasIndex(r => new { r.UserId, r.EpisodeId })
+                .IsUnique()
+                .HasFilter("\"EpisodeId\" IS NOT NULL")
+                .HasDatabaseName("IX_Reviews_UserId_EpisodeId");
+            e.HasOne(r => r.Episode).WithMany(ep => ep.Reviews).HasForeignKey(r => r.EpisodeId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(r => r.CreatedAt);
             e.Property(r => r.Body).HasMaxLength(5000);
             e.ToTable(t => t.HasCheckConstraint("CK_Reviews_Rating", "\"Rating\" BETWEEN 1 AND 10"));
             e.HasOne(r => r.User).WithMany(u => u.Reviews).HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(r => r.Title).WithMany(t => t.Reviews).HasForeignKey(r => r.TitleId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Episode>(e =>
+        {
+            e.HasIndex(ep => new { ep.TitleId, ep.SeasonNumber, ep.EpisodeNumber }).IsUnique();
+            e.Property(ep => ep.Name).HasMaxLength(300);
+            e.Property(ep => ep.StillPath).HasMaxLength(200);
+            e.HasOne(ep => ep.Title).WithMany(t => t.Episodes).HasForeignKey(ep => ep.TitleId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<ReviewLike>(e =>

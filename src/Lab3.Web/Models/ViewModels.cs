@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Lab3.Web.Data;
+using Lab3.Web.Infrastructure;
 using Lab3.Web.Services.Catalog;
 using Lab3.Web.Services.YouTube;
 
@@ -136,7 +137,22 @@ public record ReviewItem(
     TmdbType TitleType,
     int TitleTmdbId,
     string TitleName,
-    string? TitlePoster);
+    string? TitlePoster,
+    // Solo reviews de episodios.
+    int? Season = null,
+    int? Episode = null,
+    string? EpisodeName = null)
+{
+    public bool IsEpisode => Season is not null && Episode is not null;
+
+    /// <summary>Página del título o del episodio reseñado.</summary>
+    public string TargetUrl => IsEpisode
+        ? Display.EpisodeUrl(TitleTmdbId, Season!.Value, Episode!.Value)
+        : Display.TitleUrl(TitleType, TitleTmdbId);
+
+    /// <summary>"T1 E3": para mostrar junto al nombre de la serie.</summary>
+    public string? EpisodeCode => IsEpisode ? Display.EpisodeCode(Season!.Value, Episode!.Value) : null;
+}
 
 public class HomeViewModel
 {
@@ -187,6 +203,11 @@ public class ReviewFormViewModel
     public string? TitlePoster { get; set; }
     public bool IsEdit { get; set; }
 
+    /// <summary>Página que se reseña (título o episodio). El form postea a {BaseUrl}/review.</summary>
+    public string BaseUrl { get; set; } = "";
+    /// <summary>Solo reviews de episodio: "T1 E3 · Nombre".</summary>
+    public string? EpisodeLabel { get; set; }
+
     [Required(ErrorMessage = "Elegí un puntaje.")]
     [Range(1, 10, ErrorMessage = "El puntaje va de 1 a 10.")]
     [Display(Name = "Puntaje")]
@@ -232,3 +253,31 @@ public class MyListsViewModel
 // ---------- API (fetch) ----------
 
 public record BookmarkRequest(string Tipo, int TmdbId, BookmarkStatus? Status);
+
+// ---------- Temporadas y episodios ----------
+
+/// <summary>Un episodio en la lista de la temporada, con los puntajes de la comunidad y el mío.</summary>
+public record EpisodeRow(EpisodeSummary Episode, double? CommunityAverage, int CommunityCount, int? MyRating, bool IsReleased);
+
+public class SeasonViewModel
+{
+    public required TitleDetail Series { get; init; }
+    public required SeasonDetail Season { get; init; }
+    public List<EpisodeRow> Episodes { get; init; } = [];
+}
+
+public class EpisodeViewModel
+{
+    public required TitleDetail Series { get; init; }
+    public required SeasonDetail Season { get; init; }
+    public required EpisodeSummary Episode { get; init; }
+    public EpisodeSummary? Previous { get; init; }
+    public EpisodeSummary? Next { get; init; }
+    public double? CommunityAverage { get; init; }
+    public int CommunityCount { get; init; }
+    public List<ReviewItem> Reviews { get; init; } = [];
+    public ReviewItem? MyReview { get; init; }
+    public bool IsReleased { get; init; }
+
+    public string Url => Display.EpisodeUrl(Series.TmdbId, Episode.Season, Episode.Number);
+}

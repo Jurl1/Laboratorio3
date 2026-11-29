@@ -20,6 +20,12 @@ public static class Display
 
     public static string TitleUrl(TmdbType type, int tmdbId) => $"/titulo/{type.Slug()}/{tmdbId}";
 
+    public static string SeasonUrl(int tvId, int season) => $"/titulo/serie/{tvId}/temporada/{season}";
+
+    public static string EpisodeUrl(int tvId, int season, int episode) => $"{SeasonUrl(tvId, season)}/episodio/{episode}";
+
+    public static string EpisodeCode(int season, int episode) => $"T{season} E{episode}";
+
     public static string TypeLabel(TmdbType type, bool isAnime) =>
         isAnime ? "Anime" : type == TmdbType.Movie ? "Película" : "Serie";
 

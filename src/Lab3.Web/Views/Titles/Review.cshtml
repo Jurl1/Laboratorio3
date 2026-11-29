@@ -1,7 +1,8 @@
 @model ReviewFormViewModel
 @{
-    ViewData["Title"] = (Model.IsEdit ? "Editar review: " : "Review: ") + Model.TitleName;
-    var url = Display.TitleUrl(Model.Type, Model.TmdbId);
+    var fullName = Model.EpisodeLabel is null ? Model.TitleName : $"{Model.TitleName} · {Model.EpisodeLabel}";
+    ViewData["Title"] = (Model.IsEdit ? "Editar review: " : "Review: ") + fullName;
+    var url = Model.BaseUrl;
 }
 
 <div class="row justify-content-center">
@@ -13,7 +14,11 @@
             }
             <div>
                 <p class="text-body-secondary small mb-1">@(Model.IsEdit ? "Editar tu review de" : "Tu review de")</p>
-                <h1 class="h3 mb-0"><a class="link-body-emphasis" href="@url">@Model.TitleName</a> @if (Model.TitleYear is { } y) {<span class="text-body-secondary fw-normal">(@y)</span>}</h1>
+                <h1 class="h3 mb-0"><a class="link-body-emphasis" href="@Display.TitleUrl(Model.Type, Model.TmdbId)">@Model.TitleName</a> @if (Model.TitleYear is { } y) {<span class="text-body-secondary fw-normal">(@y)</span>}</h1>
+                @if (Model.EpisodeLabel is not null)
+                {
+                    <a class="h5 d-block mt-1 mb-0 link-warning" href="@url">@Model.EpisodeLabel</a>
+                }
             </div>
         </div>
 

@@ -48,7 +48,7 @@ public sealed class TmdbClient(HttpClient http, IOptions<TmdbOptions> options, I
     public async Task<TmdbItem?> GetDetailAsync(TmdbType type, int id, CancellationToken ct = default)
     {
         var url = $"{Segment(type)}/{id}?language={_opt.Language}" +
-                  "&append_to_response=videos,credits,watch/providers,similar,external_ids,keywords" +
+                  "&append_to_response=videos,credits,watch/providers,recommendations,similar,external_ids,keywords" +
                   "&include_video_language=es,en,null";
         return await GetAsync<TmdbItem>(url, ct, allowNotFound: true);
     }

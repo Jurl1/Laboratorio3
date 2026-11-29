@@ -48,6 +48,9 @@ public sealed class TmdbItem
     public TmdbCredits? Credits { get; set; }
     [JsonPropertyName("watch/providers")]
     public TmdbWatchProviders? WatchProviders { get; set; }
+    /// <summary>Basado en lo que ven los usuarios: mucho mejor que "similar".</summary>
+    public TmdbPage? Recommendations { get; set; }
+    /// <summary>Solo compara géneros y keywords: se usa de respaldo.</summary>
     public TmdbPage? Similar { get; set; }
     public TmdbExternalIds? ExternalIds { get; set; }
     public TmdbKeywords? Keywords { get; set; }

@@ -49,7 +49,8 @@ public sealed class FakeTmdb : ITmdbClient
         },
         ExternalIds = new() { ImdbId = "tt0133093" },
         Keywords = new() { Keywords = [new() { Id = 1, Name = "hacker" }] },
-        Similar = new() { Results = [new() { Id = 604, Title = "Matrix Reloaded", ReleaseDate = "2003-05-15" }] },
+        Recommendations = new() { Results = [new() { Id = 604, MediaType = "movie", Title = "Matrix Reloaded", ReleaseDate = "2003-05-15", PosterPath = "/reloaded.jpg" }] },
+        Similar = new() { Results = [new() { Id = 9999, Title = "Black Cougar", ReleaseDate = "2002-01-01", PosterPath = "/bc.jpg" }] },
     };
 
     public static TmdbItem AttackOnTitan() => new()

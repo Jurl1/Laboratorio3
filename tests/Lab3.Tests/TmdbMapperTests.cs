@@ -50,6 +50,21 @@ public class TmdbMapperTests
     public void Year_desde_fecha(string? date, int? expected) => Assert.Equal(expected, TmdbMapper.YearOf(date));
 
     [Fact]
+    public void Relacionados_prefiere_recommendations_y_descarta_sin_poster()
+    {
+        var matrix = FakeTmdb.Matrix();
+        Assert.Equal(["Matrix Reloaded"], TmdbMapper.Related(matrix, TmdbType.Movie).Select(c => c.Name));
+
+        // Sin recomendaciones (o solo sin póster / el mismo título): usa "similar".
+        matrix.Recommendations = new() { Results = [new() { Id = 1, Title = "Sin póster" }, new() { Id = 603, Title = "Matrix", PosterPath = "/m.jpg" }] };
+        Assert.Equal(["Black Cougar"], TmdbMapper.Related(matrix, TmdbType.Movie).Select(c => c.Name));
+
+        matrix.Recommendations = null;
+        matrix.Similar = null;
+        Assert.Empty(TmdbMapper.Related(matrix, TmdbType.Movie));
+    }
+
+    [Fact]
     public void Detalle_toma_imdb_de_external_ids_y_dondever_de_AR()
     {
         var d = TmdbMapper.ToDetail(FakeTmdb.Matrix(), TmdbType.Movie, "AR");

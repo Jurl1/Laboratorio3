@@ -50,7 +50,7 @@ public class TmdbClientTests
       "videos": { "results": [ { "iso_639_1": "es", "key": "abc123", "site": "YouTube", "type": "Trailer", "official": true } ] },
       "credits": { "cast": [ { "name": "Yuki Kaji", "character": "Eren Yeager (voice)", "profile_path": "/x.jpg", "order": 0 } ] },
       "watch/providers": { "results": { "AR": { "link": "https://www.themoviedb.org/tv/1429/watch?locale=AR", "flatrate": [ { "provider_name": "Crunchyroll", "logo_path": "/cr.jpg", "display_priority": 3 } ] } } },
-      "similar": { "page": 1, "results": [ { "id": 37854, "name": "One Piece", "first_air_date": "1999-10-20", "genre_ids": [16], "origin_country": ["JP"] } ], "total_pages": 1, "total_results": 1 },
+      "similar": { "page": 1, "results": [ { "id": 37854, "name": "One Piece", "poster_path": "/op.jpg", "first_air_date": "1999-10-20", "genre_ids": [16], "origin_country": ["JP"] } ], "total_pages": 1, "total_results": 1 },
       "external_ids": { "imdb_id": "tt2560140" },
       "keywords": { "results": [ { "id": 210024, "name": "anime" } ] }
     }
@@ -66,7 +66,7 @@ public class TmdbClientTests
         Assert.Equal("test-token", handler.Last.Headers.Authorization.Parameter);
         var url = handler.Last.RequestUri!.ToString();
         Assert.StartsWith("https://api.themoviedb.org/3/tv/1429?", url);
-        Assert.Contains("append_to_response=videos,credits,watch/providers,similar,external_ids,keywords", url);
+        Assert.Contains("append_to_response=videos,credits,watch/providers,recommendations,similar,external_ids,keywords", url);
 
         var d = TmdbMapper.ToDetail(item!, TmdbType.Tv, "AR");
         Assert.Equal("Ataque a los titanes", d.Name);

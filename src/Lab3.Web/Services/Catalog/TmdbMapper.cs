@@ -78,7 +78,21 @@ public static class TmdbMapper
                 MapProviders(providers.Flatrate),
                 MapProviders(providers.Rent),
                 MapProviders(providers.Buy)),
-            item.Similar?.Results.Take(12).Select(s => ToCard(s, type)).ToList() ?? []);
+            Related(item, type));
+    }
+
+    /// <summary>
+    /// Títulos relacionados: primero "recommendations" (lo que ve la gente que vio este título),
+    /// y si TMDB no tiene, "similar". Sin pósters ni el propio título.
+    /// </summary>
+    public static List<TitleCard> Related(TmdbItem item, TmdbType type)
+    {
+        static List<TmdbItem> Usable(TmdbPage? page, int selfId) =>
+            page?.Results.Where(r => !string.IsNullOrEmpty(r.PosterPath) && r.Id != selfId).ToList() ?? [];
+
+        var list = Usable(item.Recommendations, item.Id);
+        if (list.Count == 0) list = Usable(item.Similar, item.Id);
+        return list.Take(12).Select(r => ToCard(r, TypeOf(r) ?? type)).ToList();
     }
 
     /// <summary>

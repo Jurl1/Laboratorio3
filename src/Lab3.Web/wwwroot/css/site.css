@@ -173,20 +173,35 @@ html { font-size: 15px; }
 .rating-picker .btn { min-width: 2.75rem; }
 
 /* ---------- YouTube ---------- */
-.yt-thumb { position: relative; display: block; width: 100%; height: 100%; background: #000; cursor: pointer; }
-.yt-thumb img { object-fit: cover; opacity: .85; }
+/* Sin "position" propia: Bootstrap (.ratio > *) la deja absoluta y así respeta el 16:9. */
+.yt-thumb { display: block; overflow: hidden; background: #000; cursor: pointer; }
+/* hqdefault es 4:3 con franjas negras: "cover" las recorta y llena el 16:9. */
+.yt-thumb img { width: 100%; height: 100%; object-fit: cover; opacity: .85; transition: opacity .15s ease; }
 .yt-thumb:hover img, .yt-thumb:focus-visible img { opacity: 1; }
+/* Botón de play dibujado con CSS (el carácter ▶ se mostraba como emoji). */
 .yt-play {
   position: absolute;
   top: 50%;
   left: 50%;
+  width: 4.25rem;
+  height: 3rem;
   transform: translate(-50%, -50%);
-  font-size: 2rem;
-  color: #fff;
-  background: rgba(255, 0, 0, .85);
-  border-radius: .75rem;
-  padding: .1rem 1.1rem;
+  background: rgba(255, 0, 0, .9);
+  border-radius: .8rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .5);
+  transition: background .15s ease;
 }
+.yt-play::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 54%;
+  transform: translate(-50%, -50%);
+  border-style: solid;
+  border-width: .7rem 0 .7rem 1.15rem;
+  border-color: transparent transparent transparent #fff;
+}
+.yt-thumb:hover .yt-play, .yt-thumb:focus-visible .yt-play { background: #f00; }
 
 /* ---------- Perfil y listas ---------- */
 .avatar {

@@ -1,10 +1,12 @@
 # Solo para desarrollo en la PC. Nunca en el LXC.
-# Uso: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up -d db
-# La contraseña es local y solo escucha en 127.0.0.1 (coincide con appsettings.Development.json).
+# Uso: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up -d db phpmyadmin
+# Contraseñas locales, solo escuchan en 127.0.0.1 (coinciden con appsettings.Development.json).
+# phpMyAdmin: http://localhost:8081 (usuario lab3, contraseña lab3_dev).
 
 services:
   db:
     environment:
-      POSTGRES_PASSWORD: lab3_dev
+      MYSQL_PASSWORD: lab3_dev
+      MYSQL_ROOT_PASSWORD: lab3_dev_root
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:3306:3306"

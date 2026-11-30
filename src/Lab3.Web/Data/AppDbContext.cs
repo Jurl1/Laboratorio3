@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Lab3.Web.Data;
 
@@ -22,6 +23,40 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<ImportJob> ImportJobs => Set<ImportJob>();
     public DbSet<EpisodeWatch> EpisodeWatches => Set<EpisodeWatch>();
 
+    /// <summary>
+    /// Columna auxiliar de Reviews: EpisodeId o 0. MySQL no tiene índices filtrados y trata los NULL como distintos,
+    /// así que "una review por título" + "una por episodio" se arma con un único índice (UserId, TitleId, EpisodeKey).
+    /// </summary>
+    public const string ReviewEpisodeKey = "EpisodeKey";
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // MySQL guarda DATETIME sin zona: todas las fechas de la app son UTC, así que se leen como UTC.
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<NullableUtcDateTimeConverter>();
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        SetReviewEpisodeKeys();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        SetReviewEpisodeKeys();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void SetReviewEpisodeKeys()
+    {
+        foreach (var entry in ChangeTracker.Entries<Review>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified)
+                entry.Property<int>(ReviewEpisodeKey).CurrentValue = entry.Entity.EpisodeId ?? 0;
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -42,27 +77,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(t => t.PosterPath).HasMaxLength(200);
             e.Property(t => t.BackdropPath).HasMaxLength(200);
             e.Property(t => t.TrailerYoutubeKey).HasMaxLength(50);
-            e.Property(t => t.GenresJson).HasColumnType("jsonb");
         });
 
         builder.Entity<Review>(e =>
         {
             // Lo ocultado por moderación no aparece en ningún lado. Admin y dueño usan IgnoreQueryFilters().
             e.HasQueryFilter(r => !r.IsHidden);
-            // Una review por usuario por título (la de la serie o película completa)...
-            e.HasIndex(r => new { r.UserId, r.TitleId })
+            // Una review por usuario por título (EpisodeKey = 0) y otra por cada episodio (EpisodeKey = EpisodeId).
+            e.Property<int>(ReviewEpisodeKey);
+            e.HasIndex("UserId", "TitleId", ReviewEpisodeKey)
                 .IsUnique()
-                .HasFilter("\"EpisodeId\" IS NULL")
-                .HasDatabaseName("IX_Reviews_UserId_TitleId");
-            // ...y otra por cada episodio.
-            e.HasIndex(r => new { r.UserId, r.EpisodeId })
-                .IsUnique()
-                .HasFilter("\"EpisodeId\" IS NOT NULL")
-                .HasDatabaseName("IX_Reviews_UserId_EpisodeId");
+                .HasDatabaseName("IX_Reviews_UserId_TitleId_EpisodeKey");
+            e.HasIndex(r => r.EpisodeId);
             e.HasOne(r => r.Episode).WithMany(ep => ep.Reviews).HasForeignKey(r => r.EpisodeId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(r => r.CreatedAt);
             e.Property(r => r.Body).HasMaxLength(5000);
-            e.ToTable(t => t.HasCheckConstraint("CK_Reviews_Rating", "\"Rating\" BETWEEN 1 AND 10"));
+            e.ToTable(t => t.HasCheckConstraint("CK_Reviews_Rating", "Rating BETWEEN 1 AND 10"));
             e.HasOne(r => r.User).WithMany(u => u.Reviews).HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(r => r.Title).WithMany(t => t.Reviews).HasForeignKey(r => r.TitleId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -145,7 +175,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasIndex(f => f.FollowedId);
             e.HasOne(f => f.Follower).WithMany().HasForeignKey(f => f.FollowerId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(f => f.Followed).WithMany().HasForeignKey(f => f.FollowedId).OnDelete(DeleteBehavior.Cascade);
-            e.ToTable(t => t.HasCheckConstraint("CK_UserFollows_NotSelf", "\"FollowerId\" <> \"FollowedId\""));
+            // Seguirse a uno mismo lo frena SocialController. MySQL no permite un CHECK sobre columnas con FK en cascada.
         });
 
         builder.Entity<ReviewComment>(e =>
@@ -185,8 +215,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.ToTable("ApiCache");
             e.HasKey(c => c.Key);
             e.Property(c => c.Key).HasMaxLength(200);
-            e.Property(c => c.Payload).HasColumnType("jsonb");
             e.HasIndex(c => c.ExpiresAt);
         });
     }
 }
+
+/// <summary>Fechas guardadas en UTC: al leerlas de MySQL se marcan como UTC.</summary>
+public sealed class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
+    v => v.Kind == DateTimeKind.Utc ? v : v.ToUniversalTime(),
+    v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+public sealed class NullableUtcDateTimeConverter() : ValueConverter<DateTime?, DateTime?>(
+    v => v == null ? v : v.Value.Kind == DateTimeKind.Utc ? v : v.Value.ToUniversalTime(),
+    v => v == null ? v : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc));

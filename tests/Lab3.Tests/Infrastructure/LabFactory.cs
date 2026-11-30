@@ -14,12 +14,18 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace Lab3.Tests.Infrastructure;
 
 /// <summary>
-/// Levanta la app completa en memoria con SQLite en lugar de Postgres
-/// y clientes falsos de TMDB y YouTube (sin red, sin API keys).
+/// Levanta la app completa en memoria con clientes falsos de TMDB y YouTube (sin red, sin API keys).
+/// Base de datos: SQLite en memoria por defecto. Con la variable LAB3_TEST_MYSQL (connection string
+/// sin "Database", ej. "Server=127.0.0.1;User=root;Password=root") usa un MySQL real: una base nueva
+/// por test, creada con las migraciones de verdad. Así corre el CI.
 /// </summary>
 public sealed class LabFactory : WebApplicationFactory<Program>
 {
+    private static readonly string? MySqlServer = Environment.GetEnvironmentVariable("LAB3_TEST_MYSQL");
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly string? _mysqlConnection = MySqlServer is { Length: > 0 }
+        ? $"{MySqlServer.TrimEnd(';')};Database=lab3_test_{Guid.NewGuid():N}"
+        : null;
 
     public FakeTmdb Tmdb { get; } = new();
     /// <summary>Carpeta temporal para los avatares de este test (se borra al terminar).</summary>
@@ -34,7 +40,7 @@ public sealed class LabFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:Default", "Host=no-se-usa");
+        builder.UseSetting("ConnectionStrings:Default", _mysqlConnection ?? "Server=no-se-usa");
         builder.UseSetting("RateLimit:AuthPerMinute", "1000");
         builder.UseSetting("RateLimit:SocialPerMinute", "1000");
         builder.UseSetting("Avatars:Path", AvatarDir);
@@ -42,9 +48,12 @@ public sealed class LabFactory : WebApplicationFactory<Program>
 
         builder.ConfigureServices(services =>
         {
-            services.RemoveAll<DbContextOptions<AppDbContext>>();
-            services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
-            services.AddDbContext<AppDbContext>(o => o.UseSqlite(_connection));
+            if (_mysqlConnection is null)
+            {
+                services.RemoveAll<DbContextOptions<AppDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
+                services.AddDbContext<AppDbContext>(o => o.UseSqlite(_connection));
+            }
 
             services.RemoveAll<ITmdbClient>();
             services.AddSingleton<ITmdbClient>(Tmdb);
@@ -75,6 +84,10 @@ public sealed class LabFactory : WebApplicationFactory<Program>
 
     protected override void Dispose(bool disposing)
     {
+        if (disposing && _mysqlConnection is not null)
+        {
+            try { WithDb(db => db.Database.EnsureDeleted()); } catch (InvalidOperationException) { /* la app nunca arrancó */ }
+        }
         base.Dispose(disposing);
         if (disposing)
         {

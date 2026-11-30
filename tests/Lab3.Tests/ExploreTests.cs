@@ -112,6 +112,7 @@ public class ExploreTests
         Assert.Contains("Películas · Top 100", html);
         Assert.Contains(">#1<", html);
         Assert.Contains("Página 1 de 5", html);
+        Assert.Contains("Próximos estrenos", html); // pestañas con acentos bien codificados
         Assert.Equal("movie/top_rated", app.Tmdb.ListCalls[^1].Path);
 
         html = await client.GetStringAsync("/explorar?tipo=pelicula&lista=top&pagina=3");

@@ -296,7 +296,7 @@ Reviews          + IsHidden
 | Cuota de YouTube | Sin cambios (solo la pestaña Videos). |
 | Volúmenes | Nuevo `avatars` (fase 16), si se aprueba. |
 | Base de datos | 6 a 8 tablas nuevas, todas con FK y cascade. Migraciones automáticas como hasta ahora. |
-| Backups | Sin cambios: `pg_dump` ya cubre todo. Los avatares van en su propio volumen (sumarlos al backup si se aprueban). |
+| Backups | Sin cambios: el dump de la base (hoy `mysqldump`) ya cubre todo. Los avatares van en su propio volumen (sumarlos al backup si se aprueban). |
 | CSP | Sin cambios: avatares e íconos se sirven desde el propio dominio. |
 
 ---

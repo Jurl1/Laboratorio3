@@ -25,7 +25,7 @@ var isDev = builder.Environment.IsDevelopment();
 // ---------- Base de datos ----------
 var connectionString = config.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Falta ConnectionStrings__Default.");
-builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddDbContext<AppDbContext>(options => options.UseMySQL(connectionString));
 
 // ---------- Usuarios (Identity) — PLAN.md §8 ----------
 builder.Services
@@ -161,7 +161,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    if (db.Database.IsNpgsql())
+    if (db.Database.ProviderName?.Contains("MySql", StringComparison.OrdinalIgnoreCase) == true)
         db.Database.Migrate();
     else
         db.Database.EnsureCreated(); // Tests con SQLite.

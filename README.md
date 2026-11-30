@@ -41,7 +41,8 @@ Likes, bookmarks y puntajes rápidos se guardan con `fetch` (`POST /api/reviews/
 ## Stack
 
 - ASP.NET Core MVC (.NET 10), Razor, Bootstrap 5 y JS mínimo.
-- PostgreSQL 17 con EF Core + Npgsql. Las migraciones se aplican solas al arrancar.
+- MySQL 8.4 LTS con EF Core (`MySql.EntityFrameworkCore`, el proveedor oficial de Oracle). Las migraciones se aplican solas al arrancar.
+- phpMyAdmin 5.2 para administrar la base.
 - ASP.NET Core Identity para los usuarios (hash PBKDF2, bloqueo tras 5 intentos fallidos).
 - TMDB como única fuente del catálogo, incluido el anime (género 16 + keyword 210024 u origen JP).
 - YouTube: trailers embebidos con `youtube-nocookie.com`. La pestaña "Videos" usa la Data API v3 con 7 días de cache.
@@ -60,11 +61,11 @@ deploy/           Dockerfile, docker-compose.yml, .env.example
 
 ## Desarrollo local
 
-Requisitos: .NET 10 SDK y Docker Desktop (para Postgres).
+Requisitos: .NET 10 SDK y Docker Desktop (para MySQL y phpMyAdmin).
 
 ```powershell
-# Postgres local (solo en 127.0.0.1, contraseña de desarrollo "lab3_dev")
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up -d db
+# MySQL + phpMyAdmin locales (solo en 127.0.0.1; phpMyAdmin en http://localhost:8081, usuario lab3 / lab3_dev)
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up -d db phpmyadmin
 
 # Token de TMDB para el catálogo (queda fuera del repo)
 dotnet user-secrets --project src/Lab3.Web set "Tmdb:ReadAccessToken" "<token>"
@@ -72,8 +73,11 @@ dotnet user-secrets --project src/Lab3.Web set "Tmdb:ReadAccessToken" "<token>"
 # Correr la app
 dotnet run --project src/Lab3.Web
 
-# Tests (no necesitan Postgres ni API keys)
+# Tests (SQLite en memoria: no necesitan MySQL ni API keys)
 dotnet test Laboratorio3.slnx
+
+# Los mismos tests contra un MySQL real (así corren también en GitHub Actions)
+$env:LAB3_TEST_MYSQL = "Server=127.0.0.1;User=root;Password=lab3_dev_root"; dotnet test Laboratorio3.slnx
 
 # Migraciones
 dotnet tool restore
@@ -89,7 +93,7 @@ Primera vez:
 ```bash
 cd ~ && git clone https://github.com/Jurl1/Laboratorio3.git && cd Laboratorio3
 cp deploy/.env.example deploy/.env && chmod 600 deploy/.env
-nano deploy/.env    # completar CF_TUNNEL_TOKEN, POSTGRES_PASSWORD (openssl rand -hex 24), Tmdb__ReadAccessToken, YouTube__ApiKey
+nano deploy/.env    # completar CF_TUNNEL_TOKEN, MYSQL_PASSWORD y MYSQL_ROOT_PASSWORD (openssl rand -hex 24), Tmdb__ReadAccessToken, YouTube__ApiKey
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 ```
 
@@ -101,35 +105,50 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 docker compose -f deploy/docker-compose.yml logs -f app
 ```
 
-Servicios del compose (ninguno publica puertos):
+Servicios del compose (solo `phpmyadmin` publica un puerto, y únicamente en `PMA_BIND`):
 
 | Servicio | Qué hace |
 |---|---|
 | `app` | La web en `:8080`. Data Protection keys en el volumen `dataprotection-keys` y fotos de perfil en `avatars`. |
-| `db` | `postgres:17-alpine`, datos en el volumen `pgdata`. |
-| `backup` | `pg_dump` diario al volumen `backups`. Guarda 7 diarios, 4 semanales y 2 mensuales. |
+| `db` | `mysql:8.4` (utf8mb4), datos en el volumen `mysqldata`. |
+| `phpmyadmin` | `phpmyadmin:5.2`, administrador web de la base. Escucha en `PMA_BIND:8081`. |
+| `backup` | `mysqldump` diario al volumen `backups` ([`deploy/backup.sh`](deploy/backup.sh)). Guarda 14 días. |
 | `cloudflared` | Tunnel `lab3`: `lab3.juriserver.website` → `http://app:8080`. |
 
 ### Backups
 
 ```bash
 # Backup manual ahora
-docker compose -f deploy/docker-compose.yml exec backup /backup.sh
+docker compose -f deploy/docker-compose.yml exec backup bash /backup.sh once
 
 # Ver los backups
-docker compose -f deploy/docker-compose.yml exec backup ls -lh /backups/last
-
+docker compose -f deploy/docker-compose.yml exec backup ls -lh /backups /backups/last
 ```
 
-Restaurar el último backup. **Borra los datos actuales de la base:**
+Restaurar el último backup. **Pisa los datos actuales de la base:**
 
 ```bash
 C="docker compose -f deploy/docker-compose.yml"
 $C stop app
-$C exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"'
-$C exec backup sh -c 'zcat /backups/last/"$POSTGRES_DB"-latest.sql.gz | PGPASSWORD="$POSTGRES_PASSWORD" psql -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+$C exec backup bash -c 'zcat /backups/last/"$MYSQL_DATABASE"-latest.sql.gz | mysql -h db -u "$MYSQL_USER" "$MYSQL_DATABASE"'
 $C start app
 ```
+
+También se puede: phpMyAdmin → base `lab3` → **Exportar** (descarga un `.sql`) o **Importar** (sube uno).
+
+### phpMyAdmin (administrar la base)
+
+[phpMyAdmin](https://www.phpmyadmin.net/) es el administrador web de la base MySQL: ver y editar tablas, correr SQL, exportar e importar.
+Entrar con **Usuario `MYSQL_USER`** y **Contraseña `MYSQL_PASSWORD`** (los de `deploy/.env`). `root` no puede entrar por la web.
+
+- **Desde la LAN:** en `deploy/.env` poner `PMA_BIND=<IP del LXC>` (verla con `hostname -I`), hacer `up -d` y abrir `http://<IP del LXC>:8081`.
+- **Con túnel SSH** (dejando `PMA_BIND=127.0.0.1`): en la PC correr `ssh -L 8081:127.0.0.1:8081 root@<IP del LXC>` y abrir `http://localhost:8081`.
+- **Desde internet (opcional, por ejemplo para mostrarlo en clase):**
+  1. Cloudflare Zero Trust → Access → Applications → **Add an application** (Self-hosted), dominio `pma.juriserver.website`, política "Allow" solo con tu mail. Así Cloudflare pide un código por mail **antes** de llegar a phpMyAdmin.
+  2. Tunnel `lab3` → Public Hostname → `pma.juriserver.website` → Service `http://phpmyadmin:80`.
+  3. En `deploy/.env`: `PMA_ABSOLUTE_URI=https://pma.juriserver.website/` y `up -d`.
+
+  Nunca publicarlo sin el paso 1: con el usuario de MySQL se puede borrar toda la base.
 
 ### Admin
 
@@ -137,7 +156,7 @@ Registrá tu usuario en el sitio, poné `Admin__UserName=<tu usuario>` en `deplo
 
 ### Fotos de perfil
 
-Se guardan en el volumen `avatars`, que **no** entra en el `pg_dump`. Para respaldarlas:
+Se guardan en el volumen `avatars`, que **no** entra en el `mysqldump`. Para respaldarlas:
 
 ```bash
 docker run --rm -v lab3_avatars:/a -v "$PWD":/out alpine tar czf /out/avatars.tgz -C /a .
@@ -156,7 +175,7 @@ En `deploy/.env`, poné `Demo__Seed=true` y una `Demo__Password` (mínimo 8 cara
 - Cookies `HttpOnly`, `SameSite=Lax` y `Secure` sobre HTTPS.
 - Reviews en texto plano, escapadas por Razor. No se acepta HTML.
 - Headers: `Content-Security-Policy` (solo imágenes de TMDB y YouTube, iframes de `youtube-nocookie.com`, sin scripts inline), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` y `Permissions-Policy`.
-- Postgres sin puertos publicados. Solo `cloudflared` sale a internet.
+- MySQL sin puertos publicados. Solo `cloudflared` sale a internet. phpMyAdmin escucha solo en `PMA_BIND` (LAN o `127.0.0.1`), pide la contraseña de MySQL y no deja entrar a `root`.
 
 ## Atribuciones
 

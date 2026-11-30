@@ -13,7 +13,7 @@
 |---|---|---|
 | Backend | ASP.NET Core MVC (.NET 10 LTS) | El repo ya tiene el `.gitignore` de Visual Studio. Identity resuelve login y hashing de contraseñas. |
 | Vistas | Razor + Bootstrap 5 + un poco de JS (`fetch`) | Server-side rendering. Sin SPA, menos piezas. |
-| Base de datos | PostgreSQL 17 | Liviana en un contenedor. EF Core + Npgsql. |
+| Base de datos | MySQL 8.4 LTS + phpMyAdmin | Requisito de la cátedra: administrar la base con phpMyAdmin. EF Core + `MySql.EntityFrameworkCore` (Oracle). Al principio era PostgreSQL 17; se migró. |
 | ORM | Entity Framework Core + migraciones | El esquema queda versionado en el repo. |
 | Usuarios | ASP.NET Core Identity | Hash PBKDF2, lockout, tokens de reset ya resueltos. |
 | Catálogo (películas, series y anime) | TMDB API, única fuente | Gratis para uso no comercial con atribución. Tiene anime, trailers de YouTube, "dónde ver" y el ID de IMDb de cada título. |
@@ -44,16 +44,17 @@ Usuario ──HTTPS──► Cloudflare (TLS, WAF)
 ┌──────────────── LXC 104 "lab3" (Debian 13) ────────────────┐
 │  docker network: lab3_net                                   │
 │                                                             │
-│  cloudflared ──► app (ASP.NET Core :8080) ──► db (Postgres) │
+│  cloudflared ──► app (ASP.NET Core :8080) ──► db (MySQL)    │
 │                        │                                    │
 │                        ├──► TMDB API                        │
 │                        └──► YouTube Data API                │
 │                                                             │
-│  volúmenes: pgdata, dataprotection-keys, backups            │
+│  phpmyadmin (LAN) ──► db                                    │
+│  volúmenes: mysqldata, dataprotection-keys, backups, avatars│
 └─────────────────────────────────────────────────────────────┘
 ```
 
-- Solo `cloudflared` sale a internet hacia Cloudflare. Postgres no publica puertos.
+- Solo `cloudflared` sale a internet hacia Cloudflare. MySQL no publica puertos. phpMyAdmin solo en la LAN.
 - Las API keys viven en el servidor (`.env`). El navegador nunca las ve.
 - Las respuestas de las APIs externas se cachean en la DB. Menos llamadas, menos límites.
 
@@ -86,17 +87,17 @@ Crear el LXC:
 | `unattended-upgrades` | Parches de seguridad automáticos |
 | `ufw` (opcional) | Bloquear todo lo entrante salvo SSH desde la LAN |
 
-No hace falta instalar .NET ni Postgres en el LXC. Todo corre en contenedores.
+No hace falta instalar .NET ni MySQL en el LXC. Todo corre en contenedores.
 
 ### 4.3 Contenedores (`docker-compose.yml`)
 
 | Servicio | Imagen | Notas |
 |---|---|---|
 | `app` | Build propio (multi-stage: `mcr.microsoft.com/dotnet/sdk:10.0` → `aspnet:10.0`) | Escucha en `:8080`. Lee la config desde `.env`. |
-| `db` | `postgres:17-alpine` | Volumen `pgdata`. Sin `ports:` publicados. |
+| `db` | `mysql:8.4` | Volumen `mysqldata`, utf8mb4. Sin `ports:` publicados. |
 | `cloudflared` | `cloudflare/cloudflared:latest` | `tunnel run --token ${CF_TUNNEL_TOKEN}` |
-| `backup` (opcional) | `prodrigestivill/postgres-backup-local` | `pg_dump` diario a un volumen. Útil para la demo. |
-| `adminer` (opcional, solo LAN) | `adminer` | Publicado solo en la IP de la LAN. Nunca por el tunnel. |
+| `backup` | `mysql:8.4` + `deploy/backup.sh` | `mysqldump` diario a un volumen, guarda 14 días. |
+| `phpmyadmin` | `phpmyadmin:5.2` | Administrador web de la base (requisito de la cátedra). Publicado solo en `PMA_BIND` (IP de la LAN o `127.0.0.1`). Por el tunnel solo detrás de Cloudflare Access. `root` bloqueado. |
 
 Agregar el label de Watchtower solo si querés updates automáticos. Para la entrega conviene tener versiones fijas.
 
@@ -122,7 +123,7 @@ Agregar el label de Watchtower solo si querés updates automáticos. Para la ent
 - .NET 10 SDK
 - Visual Studio 2026 o VS Code + C# Dev Kit
 - Herramienta EF: `dotnet tool install --global dotnet-ef`
-- Docker Desktop (para levantar Postgres local con el mismo compose)
+- Docker Desktop (para levantar MySQL y phpMyAdmin locales con el mismo compose)
 - Git (el repo ya está clonado)
 
 ---
@@ -266,7 +267,7 @@ Bookmark y like se hacen con `fetch` a endpoints `POST /api/bookmarks` y `POST /
 | # | Fase | Resultado verificable |
 |---|---|---|
 | 0 | **Infra primero** | LXC creado, Docker andando, tunnel activo. Un "Hello World" de ASP.NET visible en `lab3.juriserver.website`. |
-| 1 | Esqueleto | Solución .NET, Dockerfile, compose, Postgres conectado, primera migración. |
+| 1 | Esqueleto | Solución .NET, Dockerfile, compose, base conectada (hoy MySQL), primera migración. |
 | 2 | Usuarios | Registro, login, logout, perfil. Usuario guardado en la DB con hash. |
 | 3 | Catálogo | Cliente TMDB, filtro de anime, cache, home, búsqueda, página de detalle con trailer y link a IMDb. |
 | 4 | Reviews | CRUD de reviews, puntaje promedio, likes, spoilers ocultos. |
@@ -283,7 +284,7 @@ Hacer la fase 0 primero es a propósito. Los problemas de red y tunnel aparecen 
 
 ## 10. Flujo de trabajo
 
-1. Programar en la PC con Postgres en Docker Desktop.
+1. Programar en la PC con MySQL en Docker Desktop.
 2. `git push` a `main`.
 3. En el LXC: `git pull && docker compose up -d --build`.
 4. Las migraciones se aplican solas al arrancar la app (`Database.Migrate()`).
@@ -313,10 +314,12 @@ Laboratorio3/
 ## 11. Variables de entorno (`.env`)
 
 ```
-POSTGRES_DB=lab3
-POSTGRES_USER=lab3
-POSTGRES_PASSWORD=<generar>
-(ConnectionStrings__Default no va en el .env: docker-compose.yml la arma con las POSTGRES_*)
+MYSQL_DATABASE=lab3
+MYSQL_USER=lab3
+MYSQL_PASSWORD=<generar>
+MYSQL_ROOT_PASSWORD=<generar>
+(ConnectionStrings__Default no va en el .env: docker-compose.yml la arma con las MYSQL_*)
+PMA_BIND=127.0.0.1 / PMA_HOST_PORT=8081 / PMA_ABSOLUTE_URI=   (phpMyAdmin)
 Tmdb__ReadAccessToken=<token>
 YouTube__ApiKey=<key>
 Smtp__Host= / Smtp__User= / Smtp__Password=   (opcional)
@@ -328,7 +331,7 @@ ASPNETCORE_ENVIRONMENT=Production
 
 ## 12. Baja completa (después de aprobar)
 
-1. Exportar un último backup si lo querés guardar (`pg_dump`).
+1. Exportar un último backup si lo querés guardar (`mysqldump` o phpMyAdmin → Exportar).
 2. Proxmox: `pct stop 104 && pct destroy 104 --purge`.
 3. Cloudflare Zero Trust: borrar el tunnel `lab3`.
 4. Cloudflare DNS: borrar el CNAME `lab3` (no siempre se borra solo).

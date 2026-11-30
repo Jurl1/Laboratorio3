@@ -7,32 +7,51 @@ Para las pruebas vas a necesitar **dos cuentas**: la tuya (`test123` sirve) y un
 
 ---
 
-## 0. Antes del deploy (en el LXC)
+## 0. Antes del deploy: cambio de Postgres a MySQL (en el LXC)
 
-1. Agregá la variable nueva a `deploy/.env`:
+La base pasa de PostgreSQL a **MySQL 8.4** (requisito de la cátedra: phpMyAdmin). La base nueva arranca **vacía**: las cuentas, reviews y listas de Postgres no se copian. El catálogo se vuelve a bajar solo de TMDB.
+
+1. **Antes del `git pull`**, un último backup de Postgres por si querés guardarlo:
    ```bash
    cd ~/Laboratorio3
-   grep -q '^Admin__UserName=' deploy/.env || echo 'Admin__UserName=test123' >> deploy/.env
-   ```
-   Si querés otro usuario como admin, cambialo con `nano deploy/.env`. Tiene que ser una cuenta que ya exista.
-2. Opcional, antes de migrar: un backup manual de la base.
-   ```bash
    docker compose -f deploy/docker-compose.yml exec backup /backup.sh
+   docker run --rm -v lab3_backups:/b -v "$PWD":/out alpine cp /b/last/lab3-latest.sql.gz /out/postgres-final.sql.gz && ls -lh postgres-final.sql.gz
+   ```
+2. Traer el código y apagar todo:
+   ```bash
+   git pull
+   docker compose -f deploy/docker-compose.yml down
+   ```
+3. Cambiar las variables de la base en `deploy/.env`. Las contraseñas se generan ahí mismo, no hace falta copiarlas a ningún lado:
+   ```bash
+   sed -i 's/^POSTGRES_/#POSTGRES_/' deploy/.env
+   echo "MYSQL_DATABASE=lab3" >> deploy/.env
+   echo "MYSQL_USER=lab3" >> deploy/.env
+   echo "MYSQL_PASSWORD=$(openssl rand -hex 24)" >> deploy/.env
+   echo "MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)" >> deploy/.env
+   echo "PMA_BIND=127.0.0.1" >> deploy/.env
+   echo "PMA_HOST_PORT=8081" >> deploy/.env
+   grep -c '^MYSQL_' deploy/.env   # tiene que dar 4
+   ```
+4. Ver la contraseña para phpMyAdmin (solo en tu terminal, no la pegues en ningún chat):
+   ```bash
+   grep '^MYSQL_PASSWORD=' deploy/.env
    ```
 
+## 1. Deploy y arranque
 ## 1. Deploy y arranque
 
 ```bash
 cd ~/Laboratorio3 && git pull
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build --remove-orphans
 docker compose -f deploy/docker-compose.yml ps
 docker compose -f deploy/docker-compose.yml logs app | grep -iE "migrat|admin|error|exception" | tail -20
 ```
 
 **Tiene que pasar:**
-- [ ] En `ps` aparecen `app`, `db`, `backup` y `cloudflared` como `running`, y `db` como `healthy`.
-- [ ] En los logs se aplican estas migraciones: `FechaDeEstreno`, `EpisodiosYReviewsDeEpisodio`, `NombreOriginalDeEpisodio` y `ModeracionListasSocial`. Las que ya estaban aplicadas no aparecen.
-- [ ] Aparece `test123 ahora es admin.` (o tu usuario).
+- [ ] En `ps` aparecen `app`, `db`, `phpmyadmin`, `backup` y `cloudflared` como `running`, y `db` como `healthy` (la primera vez MySQL tarda ~30 s en inicializarse).
+- [ ] En los logs se aplica la migración `Inicial` (crea todas las tablas en MySQL).
+- [ ] Registrá de nuevo tu cuenta en el sitio (la base es nueva) y reiniciá la app: `docker compose -f deploy/docker-compose.yml restart app`. Ahí aparece `<tu usuario> ahora es admin.` en los logs.
 - [ ] No hay ningún `Exception`.
 - [ ] Se creó el volumen nuevo: `docker volume ls | grep lab3_avatars`.
 - [ ] `curl -s https://lab3.juriserver.website/healthz` responde `"ok"`.
@@ -120,12 +139,24 @@ Con las **dos cuentas**:
 - [ ] 8.4 Desde el celular: el menú se pliega, los filtros de Explorar se pliegan y los pósters se ven bien.
 - [ ] 8.5 GitHub → pestaña **Actions**: el workflow **CI** corrió en verde con tu último push.
 
-## 9. Backups (fase 8, con lo nuevo)
+## 9. phpMyAdmin (administrador de la base)
+
+Para entrar desde la PC de tu casa: en `deploy/.env` cambiar `PMA_BIND=<IP del LXC>` (`hostname -I`) y hacer `up -d`. O dejarlo en `127.0.0.1` y usar `ssh -L 8081:127.0.0.1:8081 root@<IP del LXC>`.
+
+- [ ] `http://<IP del LXC>:8081` (o `http://localhost:8081` con el túnel SSH) abre phpMyAdmin en español.
+- [ ] Login con usuario `lab3` y la `MYSQL_PASSWORD`: a la izquierda aparece la base `lab3` con sus tablas (`AspNetUsers`, `Titles`, `Reviews`...).
+- [ ] Login con `root` **falla** (está bloqueado a propósito).
+- [ ] Pestaña **SQL**: `SELECT UserName, CreatedAt FROM AspNetUsers;` lista tu usuario.
+- [ ] Abrir la tabla `Reviews` → **Estructura**: está el índice único `IX_Reviews_UserId_TitleId_EpisodeKey` y el check `CK_Reviews_Rating`.
+- [ ] Exportar la base (pestaña **Exportar** → Continuar) descarga un `.sql`.
+- [ ] Desde afuera de la LAN (celular con datos móviles) **no** se puede entrar, salvo que hayas hecho la configuración opcional con Cloudflare Access del README.
+
+## 10. Backups (fase 8, con lo nuevo)
 
 ```bash
-docker compose -f deploy/docker-compose.yml exec backup /backup.sh
+docker compose -f deploy/docker-compose.yml exec backup bash /backup.sh once
 docker compose -f deploy/docker-compose.yml exec backup ls -lh /backups/last
-# Fotos de perfil (no entran en pg_dump):
+# Fotos de perfil (no entran en mysqldump):
 docker run --rm -v lab3_avatars:/a -v "$PWD":/out alpine tar czf /out/avatars.tgz -C /a . && ls -lh avatars.tgz
 ```
 - [ ] Aparece `lab3-latest.sql.gz` con tamaño mayor a 0 y `avatars.tgz`.
@@ -138,8 +169,19 @@ docker compose -f deploy/docker-compose.yml logs app --since 10m | grep -iE "fai
 
 | Síntoma | Causa probable |
 |---|---|
+| `db` queda `unhealthy` o reiniciando | Falta `MYSQL_PASSWORD` o `MYSQL_ROOT_PASSWORD` en `deploy/.env`. Ver `docker compose -f deploy/docker-compose.yml logs db`. |
+| La app no arranca: `Access denied for user 'lab3'` | Se cambió `MYSQL_PASSWORD` después de crear la base. MySQL guarda la del primer arranque: volver a la anterior o recrear la base. |
 | El catálogo dice "no está disponible" | Token de TMDB vencido o mal copiado (`Tmdb__ReadAccessToken`). |
 | No aparece "Panel de admin" | `Admin__UserName` no coincide con tu usuario, o falta reiniciar la app (`up -d`) o volver a entrar. |
 | Error al subir la foto | Permisos del volumen: `docker compose -f deploy/docker-compose.yml exec app ls -ld /data/avatars` tiene que ser del usuario `app`. |
 | Un formulario da "Pedido inválido" (400) | Recargá la página, porque el token vence al cambiar de sesión. Si sigue pasando, avisame qué formulario es. |
 | La importación queda en "Procesando" | Reiniciá la app: retoma sola desde donde quedó. |
+
+## Al final: borrar los datos viejos de Postgres
+
+Cuando todo lo anterior esté bien, el volumen de Postgres ya no se usa. Borrarlo **no se puede deshacer**:
+
+```bash
+docker volume ls | grep lab3_pgdata && docker volume rm lab3_pgdata
+docker image rm postgres:17-alpine prodrigestivill/postgres-backup-local:17 2>/dev/null
+```

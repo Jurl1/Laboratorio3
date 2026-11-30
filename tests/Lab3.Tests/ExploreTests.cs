@@ -37,6 +37,15 @@ public class ExploreTests
     }
 
     [Fact]
+    public void Proximos_estrenos_excluye_lo_ya_estrenado_y_reestrenos()
+    {
+        var (path, query, _) = ExploreService.BuildRequest(Q("tipo=pelicula&lista=proximos"), Today, "AR");
+        Assert.Equal("discover/movie", path); // movie/upcoming trae reestrenos
+        Assert.Equal("2026-11-30", query["primary_release_date.gte"]);
+        Assert.Equal("popularity.desc", query["sort_by"]);
+    }
+
+    [Fact]
     public void Anime_en_emision_usa_la_semana_actual()
     {
         var (_, query, _) = ExploreService.BuildRequest(Q("tipo=anime&lista=emision"), Today, "AR");

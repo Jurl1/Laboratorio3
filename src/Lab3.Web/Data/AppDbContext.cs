@@ -34,6 +34,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         // MySQL guarda DATETIME sin zona: todas las fechas de la app son UTC, así que se leen como UTC.
         configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
         configurationBuilder.Properties<DateTime?>().HaveConversion<NullableUtcDateTimeConverter>();
+        // El proveedor de MySQL crea columnas DATE para DateOnly pero no sabe leerlas: se guardan como DateTime.
+        configurationBuilder.Properties<DateOnly>().HaveConversion<DateOnlyConverter>().HaveColumnType("date");
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -228,3 +230,8 @@ public sealed class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
 public sealed class NullableUtcDateTimeConverter() : ValueConverter<DateTime?, DateTime?>(
     v => v == null ? v : v.Value.Kind == DateTimeKind.Utc ? v : v.Value.ToUniversalTime(),
     v => v == null ? v : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc));
+
+/// <summary>DateOnly ↔ DateTime (medianoche) para columnas DATE.</summary>
+public sealed class DateOnlyConverter() : ValueConverter<DateOnly, DateTime>(
+    d => d.ToDateTime(TimeOnly.MinValue),
+    d => DateOnly.FromDateTime(d));

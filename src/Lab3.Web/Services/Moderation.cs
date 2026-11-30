@@ -42,12 +42,16 @@ public static class Suspension
     /// <summary>Un lockout más allá de esta fecha se considera suspensión (no intentos fallidos).</summary>
     public static readonly DateTimeOffset Threshold = new(2100, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
+    /// <summary>Fecha de fin del lockout de una cuenta suspendida.</summary>
+    public static readonly DateTimeOffset SuspendedUntil = new(2999, 12, 31, 0, 0, 0, TimeSpan.Zero);
+
     public static bool IsSuspended(ApplicationUser u) => u.LockoutEnd is { } end && end >= Threshold;
 
     public static async Task SuspendAsync(UserManager<ApplicationUser> users, ApplicationUser user)
     {
         await users.SetLockoutEnabledAsync(user, true);
-        await users.SetLockoutEndDateAsync(user, DateTimeOffset.MaxValue);
+        // No DateTimeOffset.MaxValue: se sale del rango del DATETIME de MySQL.
+        await users.SetLockoutEndDateAsync(user, SuspendedUntil);
         // Cambiar el security stamp cierra las sesiones abiertas (se valida cada minuto).
         await users.UpdateSecurityStampAsync(user);
     }

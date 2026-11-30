@@ -146,7 +146,7 @@ namespace Lab3.Web.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    b.Property<DateOnly?>("AirDate")
+                    b.Property<DateTime?>("AirDate")
                         .HasColumnType("date");
 
                     b.Property<int>("EpisodeNumber")
@@ -518,7 +518,7 @@ namespace Lab3.Web.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
-                    b.Property<DateOnly?>("ReleaseDate")
+                    b.Property<DateTime?>("ReleaseDate")
                         .HasColumnType("date");
 
                     b.Property<int?>("RuntimeMinutes")
@@ -645,7 +645,7 @@ namespace Lab3.Web.Migrations
                         .IsRequired()
                         .HasColumnType("varchar(255)");
 
-                    b.Property<DateOnly>("WatchedOn")
+                    b.Property<DateTime>("WatchedOn")
                         .HasColumnType("date");
 
                     b.HasKey("Id");

@@ -87,7 +87,7 @@ namespace Lab3.Web.Migrations
                     Name = table.Column<string>(type: "varchar(300)", maxLength: 300, nullable: false),
                     OriginalName = table.Column<string>(type: "varchar(300)", maxLength: 300, nullable: true),
                     Year = table.Column<int>(type: "int", nullable: true),
-                    ReleaseDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    ReleaseDate = table.Column<DateTime>(type: "date", nullable: true),
                     Overview = table.Column<string>(type: "longtext", nullable: true),
                     PosterPath = table.Column<string>(type: "varchar(200)", maxLength: 200, nullable: true),
                     BackdropPath = table.Column<string>(type: "varchar(200)", maxLength: 200, nullable: true),
@@ -391,7 +391,7 @@ namespace Lab3.Web.Migrations
                     EpisodeNumber = table.Column<int>(type: "int", nullable: false),
                     Name = table.Column<string>(type: "varchar(300)", maxLength: 300, nullable: false),
                     OriginalName = table.Column<string>(type: "varchar(300)", maxLength: 300, nullable: true),
-                    AirDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    AirDate = table.Column<DateTime>(type: "date", nullable: true),
                     StillPath = table.Column<string>(type: "varchar(200)", maxLength: 200, nullable: true),
                     LastSyncedAt = table.Column<DateTime>(type: "datetime(6)", nullable: false)
                 },
@@ -415,7 +415,7 @@ namespace Lab3.Web.Migrations
                         .Annotation("MySQL:ValueGenerationStrategy", MySQLValueGenerationStrategy.IdentityColumn),
                     UserId = table.Column<string>(type: "varchar(255)", nullable: false),
                     TitleId = table.Column<int>(type: "int", nullable: false),
-                    WatchedOn = table.Column<DateOnly>(type: "date", nullable: false),
+                    WatchedOn = table.Column<DateTime>(type: "date", nullable: false),
                     IsRewatch = table.Column<bool>(type: "tinyint(1)", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "datetime(6)", nullable: false)
                 },

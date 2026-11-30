@@ -67,7 +67,7 @@ public class StatsController(AppDbContext db, TimeProvider clock) : Controller
             Year = year,
             RatingsThisYear = await ratings.CountAsync(r => r.CreatedAt >= yearStart, ct),
             TopThisYear = topThisYear,
-            DiaryThisYear = await db.WatchLogs.CountAsync(w => w.UserId == user.Id && w.WatchedOn.Year == year, ct),
+            DiaryThisYear = await db.WatchLogs.CountAsync(w => w.UserId == user.Id && w.WatchedOn >= new DateOnly(year, 1, 1) && w.WatchedOn < new DateOnly(year + 1, 1, 1), ct),
         });
     }
 

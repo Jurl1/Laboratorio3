@@ -98,14 +98,62 @@ public class AdminController(AppDbContext db, ModerationTargets targets, UserMan
 
     /// <summary>Deshacer: volver a mostrar un contenido ocultado.</summary>
     [HttpPost("contenido/{tipo}/{id:int}/mostrar")]
-    public async Task<IActionResult> Unhide(string tipo, int id, CancellationToken ct)
+    public async Task<IActionResult> Unhide(string tipo, int id, string? volver, CancellationToken ct)
     {
         if (ReportsController.ParseTarget(tipo) is not { } type) return NotFound();
         if (!await targets.ApplyAsync(type, id, "mostrar", ct)) return NotFound();
         Log("mostrar", type.ToString(), id.ToString(), null);
         await db.SaveChangesAsync(ct);
         TempData["Flash"] = "El contenido volvió a estar visible.";
-        return RedirectToAction(nameof(Reports), new { resueltas = true });
+        return !string.IsNullOrEmpty(volver) && Url.IsLocalUrl(volver)
+            ? LocalRedirect(volver)
+            : RedirectToAction(nameof(Reports), new { resueltas = true });
+    }
+
+    /// <summary>
+    /// Moderación directa desde la review, el comentario o la lista, sin esperar una denuncia:
+    /// "ocultar" (se puede deshacer desde el registro), "spoiler" (solo reviews) o "borrar".
+    /// Si había denuncias pendientes sobre ese contenido, quedan resueltas.
+    /// </summary>
+    [HttpPost("moderar/{tipo}/{id:int}")]
+    public async Task<IActionResult> Moderate(string tipo, int id, string accion, string? volver, CancellationToken ct)
+    {
+        if (ReportsController.ParseTarget(tipo) is not { } type) return NotFound();
+        if (accion is not ("ocultar" or "spoiler" or "borrar")) return BadRequest();
+        var preview = await targets.PreviewAsync(type, id, ct);
+        if (preview is null) return NotFound();
+        if (!await targets.ApplyAsync(type, id, accion, ct)) return BadRequest();
+
+        var label = accion switch
+        {
+            "ocultar" => "Contenido ocultado",
+            "spoiler" => "Marcada con spoilers",
+            _ => "Contenido borrado",
+        };
+        var now = clock.GetUtcNow().UtcDateTime;
+        var pending = await db.Reports
+            .Where(r => r.ResolvedAt == null && r.TargetType == type && r.TargetId == id)
+            .ToListAsync(ct);
+        foreach (var r in pending)
+        {
+            r.ResolvedAt = now;
+            r.ResolvedById = User.UserId();
+            r.Resolution = label;
+        }
+        var text = preview.Text.Length > 120 ? preview.Text[..120] + "…" : preview.Text;
+        Log(accion, type.ToString(), id.ToString(), $"Moderación directa · {preview.Context} de @{preview.AuthorUserName}: {text}");
+        await db.SaveChangesAsync(ct);
+
+        TempData["Flash"] = accion switch
+        {
+            "ocultar" => "Contenido ocultado. Se puede volver a mostrar desde Panel de admin → Registro.",
+            "spoiler" => "Review marcada con spoilers.",
+            _ => "Contenido borrado.",
+        };
+        // Si se borró u ocultó una lista, su página ya no existe: volver al panel.
+        var back = !string.IsNullOrEmpty(volver) && Url.IsLocalUrl(volver) ? volver : "/admin/registro";
+        if (type == ReportTarget.List && accion != "spoiler") back = "/admin/registro";
+        return LocalRedirect(back);
     }
 
     // ---------- Usuarios ----------

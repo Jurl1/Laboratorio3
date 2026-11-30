@@ -126,10 +126,12 @@ Con las **dos cuentas**:
 - [ ] 7.2 `test456` marca como útil (♥) una review de `test123` y la comenta (link "💬 Comentar"). `test123` recibe las dos notificaciones.
 - [ ] 7.3 `test456` → `/actividad` muestra lo que puntuó `test123`.
 - [ ] 7.4 `test456` → en una review de `test123` → **Reportar** → motivo Spam → Enviar.
-- [ ] 7.5 Con `test123` (admin): menú de tu usuario → **Panel de admin** → Resumen con números → **Denuncias**: aparece la denuncia → "Ocultar".
+- [ ] 7.5 Con `admin`: menú de tu usuario → **Panel de admin** → Resumen con números → **Denuncias**: aparece la denuncia → "Ocultar".
 - [ ] 7.6 La review ya no aparece en el título ni cuenta en el promedio. En Denuncias → Resueltas → "Volver a mostrar" la devuelve.
 - [ ] 7.7 Admin → **Usuarios** → suspender a `test456`. Su sesión se cierra en menos de un minuto y al entrar ve "Tu cuenta está suspendida". Reactivalo después.
 - [ ] 7.8 Admin → **Registro**: figuran las acciones de los pasos anteriores.
+- [ ] 7.9 Moderación directa, sin denuncia: con `admin`, en cualquier review ajena aparece **🛡 Moderar** (Ocultar / Marcar con spoilers / Borrar). Probá "Marcar con spoilers" y después "Ocultar": la review desaparece y en **Registro** figura "Moderación directa" con un botón **Volver a mostrar**.
+- [ ] 7.10 En una lista pública ajena también aparece **🛡 Moderar**, y en los comentarios de una review, **Ocultar** y **Borrar**. Con una cuenta común no se ve nada de esto.
 
 ## 8. Experiencia de uso (fase 18)
 

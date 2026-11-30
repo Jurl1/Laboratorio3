@@ -88,6 +88,10 @@
                     {
                         <a class="small link-secondary ms-auto" href="/reportar?tipo=review&id=@Model.Id&volver=@Uri.EscapeDataString(Model.TargetUrl)" title="Denunciar esta review">Reportar</a>
                     }
+                    @if (!Model.IsMine && User.IsInRole(Lab3.Web.Services.Roles.Admin))
+                    {
+                        <partial name="_AdminModerate" model='("review", Model.Id, Model.TargetUrl, !Model.HasSpoilers)' />
+                    }
                     @if (Model.LikeCount > 0)
                     {
                         <span class="small text-body-secondary">A @Model.LikeCount @(Model.LikeCount == 1 ? "persona le resultó útil" : "personas les resultó útil")</span>

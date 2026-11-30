@@ -30,6 +30,10 @@
     {
         <a class="small link-secondary" href="/reportar?tipo=lista&id=@Model.Id&volver=/listas/@Model.Id">Reportar lista</a>
     }
+    @if (!Model.IsMine && User.IsInRole(Lab3.Web.Services.Roles.Admin))
+    {
+        <partial name="_AdminModerate" model='("lista", Model.Id, $"/listas/{Model.Id}", false)' />
+    }
 </div>
 
 @if (Model.IsMine)

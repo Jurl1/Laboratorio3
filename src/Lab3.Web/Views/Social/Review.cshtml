@@ -40,6 +40,14 @@
                             {
                                 <a class="link-secondary" href="/reportar?tipo=comentario&id=@c.Id&volver=@Uri.EscapeDataString(here)">Reportar</a>
                             }
+                            @if (Model.IsAdmin && !c.IsMine)
+                            {
+                                <form method="post" action="/admin/moderar/comentario/@c.Id" data-confirm="¿Ocultar este comentario?" asp-antiforgery="true">
+                                    <input type="hidden" name="accion" value="ocultar" />
+                                    <input type="hidden" name="volver" value="@here" />
+                                    <button type="submit" class="btn btn-link btn-sm p-0 link-warning">Ocultar</button>
+                                </form>
+                            }
                         </span>
                     </div>
                     <p class="review-body mb-0">@c.Body</p>

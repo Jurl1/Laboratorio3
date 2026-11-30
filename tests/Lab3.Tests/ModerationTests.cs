@@ -156,4 +156,61 @@ public class ModerationTests
         await admin.PostFormAsync("/admin/usuarios", $"/admin/usuarios/{adminId}/suspender", []);
         Assert.Null(app.WithDb(db => db.Users.Single(u => u.Id == adminId).LockoutEnd));
     }
+
+    [Fact]
+    public async Task Admin_modera_directo_sin_denuncia()
+    {
+        using var app = new LabFactory();
+        var (_, reviewId) = await ReviewByAnaAsync(app);
+        var admin = await AdminAsync(app);
+
+        // El menú "Moderar" aparece solo para admins.
+        Assert.Contains($"/admin/moderar/review/{reviewId}", await admin.GetStringAsync(Matrix));
+        var beto = app.Client();
+        await beto.RegisterAsync("beto");
+        Assert.DoesNotContain("/admin/moderar/", await beto.GetStringAsync(Matrix));
+
+        // Un usuario común no puede usar el endpoint.
+        await beto.PostFormAsync(Matrix, $"/admin/moderar/review/{reviewId}", new() { ["accion"] = "borrar", ["volver"] = Matrix });
+        Assert.Equal(1, app.WithDb(db => db.Reviews.Count()));
+        Assert.Equal(0, app.WithDb(db => db.ModerationLogs.Count()));
+
+        // Spoiler y ocultar, volviendo a la página de origen.
+        var res = await admin.PostFormAsync(Matrix, $"/admin/moderar/review/{reviewId}", new() { ["accion"] = "spoiler", ["volver"] = Matrix });
+        Assert.Equal(Matrix, res.Headers.Location!.OriginalString);
+        Assert.True(app.WithDb(db => db.Reviews.Single().HasSpoilers));
+        await admin.PostFormAsync(Matrix, $"/admin/moderar/review/{reviewId}", new() { ["accion"] = "ocultar", ["volver"] = Matrix });
+        Assert.DoesNotContain("Comprá mis cursos", await app.Client().GetStringAsync(Matrix));
+
+        // Se deshace desde el registro.
+        var log = await admin.GetStringAsync("/admin/registro");
+        Assert.Contains("Moderación directa", log);
+        Assert.Contains($"/admin/contenido/review/{reviewId}/mostrar", log);
+        await admin.PostFormAsync("/admin/registro", $"/admin/contenido/review/{reviewId}/mostrar", new() { ["volver"] = "/admin/registro" });
+        Assert.Contains("Comprá mis cursos", await app.Client().GetStringAsync(Matrix));
+
+        // Borrar.
+        await admin.PostFormAsync(Matrix, $"/admin/moderar/review/{reviewId}", new() { ["accion"] = "borrar", ["volver"] = Matrix });
+        Assert.Equal(0, app.WithDb(db => db.Reviews.IgnoreQueryFilters().Count()));
+        Assert.Equal(4, app.WithDb(db => db.ModerationLogs.Count())); // spoiler, ocultar, mostrar, borrar
+
+        // Acción inválida.
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostFormAsync(Matrix, "/admin/moderar/review/1", new() { ["accion"] = "suspender" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_borra_lista_ajena()
+    {
+        using var app = new LabFactory();
+        var ana = app.Client();
+        await ana.RegisterAsync("ana");
+        await ana.PostFormAsync("/listas", "/listas", new() { ["Name"] = "Lista con spam", ["IsPublic"] = "true" });
+        var listId = app.WithDb(db => db.UserLists.Single().Id);
+
+        var admin = await AdminAsync(app);
+        Assert.Contains($"/admin/moderar/lista/{listId}", await admin.GetStringAsync($"/listas/{listId}"));
+        var res = await admin.PostFormAsync($"/listas/{listId}", $"/admin/moderar/lista/{listId}", new() { ["accion"] = "borrar", ["volver"] = $"/listas/{listId}" });
+        Assert.Equal("/admin/registro", res.Headers.Location!.OriginalString);
+        Assert.Equal(0, app.WithDb(db => db.UserLists.IgnoreQueryFilters().Count()));
+    }
 }

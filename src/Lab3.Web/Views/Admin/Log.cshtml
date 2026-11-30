@@ -1,6 +1,7 @@
 @model List<AdminLogItem>
 @{
     ViewData["Title"] = "Registro de moderación";
+    static string? TipoSlug(string type) => type switch { "Review" => "review", "Comment" => "comentario", "List" => "lista", _ => null };
 }
 
 <h1 class="h3 mb-3">Registro de moderación</h1>
@@ -31,7 +32,16 @@ else
                         <td>@l.Admin</td>
                         <td><span class="badge text-bg-secondary">@l.Action</span></td>
                         <td>@l.TargetType #@l.TargetId</td>
-                        <td class="text-body-secondary">@l.Details</td>
+                        <td class="text-body-secondary">
+                            @l.Details
+                            @if (l.Action == "ocultar" && TipoSlug(l.TargetType) is { } slug && int.TryParse(l.TargetId, out var tid))
+                            {
+                                <form method="post" action="/admin/contenido/@slug/@tid/mostrar" class="d-inline ms-1" asp-antiforgery="true">
+                                    <input type="hidden" name="volver" value="/admin/registro" />
+                                    <button type="submit" class="btn btn-link btn-sm p-0">Volver a mostrar</button>
+                                </form>
+                            }
+                        </td>
                     </tr>
                 }
             </tbody>

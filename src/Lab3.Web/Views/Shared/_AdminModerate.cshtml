@@ -1,0 +1,30 @@
+@model (string Tipo, int Id, string Volver, bool CanSpoiler)
+@* Moderación directa (solo admins): ocultar, marcar spoiler o borrar contenido ajeno sin esperar una denuncia. *@
+@{
+    var action = $"/admin/moderar/{Model.Tipo}/{Model.Id}";
+    var what = Model.Tipo switch { "comentario" => "este comentario", "lista" => "esta lista", _ => "esta review" };
+}
+<div class="dropdown admin-moderate">
+    <button type="button" class="btn btn-sm btn-outline-danger dropdown-toggle py-0" data-bs-toggle="dropdown" aria-expanded="false"
+            title="Acciones de administrador">🛡 Moderar</button>
+    <div class="dropdown-menu dropdown-menu-end p-2">
+        <form method="post" action="@action" data-confirm="¿Ocultar @what? Se puede deshacer desde el registro de moderación." asp-antiforgery="true">
+            <input type="hidden" name="accion" value="ocultar" />
+            <input type="hidden" name="volver" value="@Model.Volver" />
+            <button type="submit" class="dropdown-item small">Ocultar</button>
+        </form>
+        @if (Model.CanSpoiler)
+        {
+            <form method="post" action="@action" asp-antiforgery="true">
+                <input type="hidden" name="accion" value="spoiler" />
+                <input type="hidden" name="volver" value="@Model.Volver" />
+                <button type="submit" class="dropdown-item small">Marcar con spoilers</button>
+            </form>
+        }
+        <form method="post" action="@action" data-confirm="¿Borrar @what para siempre? No se puede deshacer." asp-antiforgery="true">
+            <input type="hidden" name="accion" value="borrar" />
+            <input type="hidden" name="volver" value="@Model.Volver" />
+            <button type="submit" class="dropdown-item small text-danger">Borrar</button>
+        </form>
+    </div>
+</div>

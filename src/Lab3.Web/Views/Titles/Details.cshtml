@@ -99,6 +99,8 @@
                         <a class="btn btn-outline-secondary" href="@loginUrl">＋ Agregar a mi watchlist</a>
                     }
 
+                    <partial name="_FavoriteButton" model='new FavoriteButton($"/favoritos/titulo/{d.Type.Slug()}/{d.TmdbId}", Model.IsFavorite, url)' />
+
                     @if (d.ImdbId is not null)
                     {
                         <a class="btn btn-outline-light" href="https://www.imdb.com/title/@d.ImdbId/" target="_blank" rel="noopener noreferrer">Ver en IMDb ↗</a>

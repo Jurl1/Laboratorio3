@@ -217,6 +217,7 @@ public class TitleViewModel
     public List<(int Id, string Name)> MyLists { get; init; } = [];
     /// <summary>False si todavía no se estrenó: no se puede reseñar.</summary>
     public bool IsReleased { get; init; } = true;
+    public bool IsFavorite { get; init; }
 }
 
 public class ReviewFormViewModel
@@ -515,11 +516,35 @@ public class FollowListViewModel
 
 public class FeedViewModel
 {
+    /// <summary>todo, seguidos o favoritos.</summary>
+    public string Filter { get; init; } = "todo";
     public int Following { get; init; }
-    public List<ReviewItem> Items { get; init; } = [];
+    /// <summary>Títulos + actores favoritos.</summary>
+    public int Favorites { get; init; }
+    public List<FeedEntry> Entries { get; init; } = [];
+    public DateOnly Today { get; init; }
     public int Page { get; init; } = 1;
     public int TotalPages { get; init; } = 1;
 }
+
+/// <summary>Una tarjeta del feed: una review de alguien que sigo o una novedad de mis favoritos.</summary>
+public record FeedEntry(DateTime At, ReviewItem? Review, ReleaseItem? Release);
+
+/// <summary>Película nueva relacionada con mis favoritos (PLAN-3 fase 21).</summary>
+public record ReleaseItem(
+    TmdbType Type,
+    int TmdbId,
+    string Name,
+    int? Year,
+    string? PosterPath,
+    bool IsAnime,
+    DateOnly? ReleaseDate,
+    List<ReleaseReasonItem> Reasons,
+    DateTime DetectedAt,
+    BookmarkStatus? MyBookmark);
+
+/// <summary>Saga: Source = nombre de la saga. Actor: Source = nombre del actor.</summary>
+public record ReleaseReasonItem(ReleaseReason Reason, string? Source, int? PersonTmdbId, string? Character);
 
 public record CommentItem(int Id, bool IsMine, string UserName, string DisplayName, string Body, DateTime CreatedAt);
 
@@ -575,3 +600,38 @@ public class StatsViewModel
     public int DiaryThisYear { get; init; }
     public List<ReviewItem> TopThisYear { get; init; } = [];
 }
+
+// ---------- Favoritos (PLAN-3) ----------
+
+public class FavoritesViewModel
+{
+    public string UserName { get; init; } = "";
+    public string DisplayName { get; init; } = "";
+    public bool IsMe { get; init; }
+    /// <summary>peliculas, series, anime o actores.</summary>
+    public string Tab { get; init; } = "peliculas";
+    public Dictionary<string, int> Counts { get; init; } = [];
+    public List<TitleCard> Titles { get; init; } = [];
+    public List<PersonCard> People { get; init; } = [];
+}
+
+/// <summary>Botón de favorito: a dónde postea, si ya es favorito y a dónde volver tras el login.</summary>
+public record FavoriteButton(string Action, bool IsFavorite, string ReturnUrl);
+
+// ---------- Búsqueda de actor por foto (PLAN-3 fase 22) ----------
+
+public class PhotoSearchViewModel
+{
+    /// <summary>False si no hay Gemini__ApiKey: la página avisa que no está disponible.</summary>
+    public bool Enabled { get; init; }
+    public string? Error { get; set; }
+    /// <summary>El primero es el más probable.</summary>
+    public List<PhotoMatch> Matches { get; set; } = [];
+    public int DailyLimit { get; init; }
+    public int UsedToday { get; set; }
+    /// <summary>True después de un POST (para mostrar resultados o el error).</summary>
+    public bool Searched { get; set; }
+}
+
+/// <summary>Un candidato confirmado en TMDB. Confidence: "Alta", "Media" o "Baja".</summary>
+public record PhotoMatch(PersonCard Person, string Confidence, bool Low, bool IsFavorite);

@@ -1,4 +1,5 @@
 using Lab3.Web.Data;
+using Lab3.Web.Services.Gemini;
 using Lab3.Web.Services.Tmdb;
 using Lab3.Web.Services.YouTube;
 
@@ -9,6 +10,11 @@ public sealed class FakeTmdb : ITmdbClient
 {
     public bool Fail { get; set; }
     public int DetailCalls { get; private set; }
+    /// <summary>Partes extra de la saga de Matrix (2344) y créditos extra de Keanu Reeves, para las novedades (PLAN-3 fase 21).</summary>
+    public List<TmdbItem> ExtraSagaParts { get; } = [];
+    public List<TmdbItem> ExtraKeanuCredits { get; } = [];
+    public int PersonCalls { get; private set; }
+    public int CollectionCalls { get; private set; }
 
     public static TmdbItem Matrix() => new()
     {
@@ -308,6 +314,7 @@ public sealed class FakeTmdb : ITmdbClient
     public Task<TmdbPerson?> GetPersonAsync(int id, string? language = null, CancellationToken ct = default)
     {
         Check();
+        PersonCalls++;
         if (id != 6384) return Task.FromResult<TmdbPerson?>(null);
         return Task.FromResult<TmdbPerson?>(new TmdbPerson
         {
@@ -326,10 +333,26 @@ public sealed class FakeTmdb : ITmdbClient
                     new() { Id = 603, MediaType = "movie", Title = "Matrix", ReleaseDate = "1999-03-30", Character = "Neo", PosterPath = "/m.jpg", VoteCount = 25000 },
                     new() { Id = 603, MediaType = "movie", Title = "Matrix", ReleaseDate = "1999-03-30", Character = "Neo", PosterPath = "/m.jpg", VoteCount = 25000 },
                     new() { Id = 245891, MediaType = "movie", Title = "John Wick", ReleaseDate = "2014-10-22", Character = "John Wick", PosterPath = "/jw.jpg", VoteCount = 18000 },
+                    .. ExtraKeanuCredits,
                 ],
                 Crew = [new() { Id = 99999, MediaType = "movie", Title = "Man of Tai Chi", ReleaseDate = "2013-07-04", Job = "Director", Department = "Directing" }],
             },
         });
+    }
+
+    /// <summary>search/person: actores y una directora (para probar que solo cuentan los actores).</summary>
+    public Task<TmdbPage> SearchPeopleAsync(string query, CancellationToken ct = default)
+    {
+        Check();
+        var q = query.ToLowerInvariant();
+        List<TmdbItem> results = q switch
+        {
+            _ when q.Contains("keanu") => [new() { Id = 6384, MediaType = "person", Name = "Keanu Reeves", KnownForDepartment = "Acting", ProfilePath = "/keanu.jpg", KnownFor = [new() { Id = 603, MediaType = "movie", Title = "Matrix" }] }],
+            _ when q.Contains("fishburne") => [new() { Id = 2975, MediaType = "person", Name = "Laurence Fishburne", KnownForDepartment = "Acting", ProfilePath = "/lf.jpg" }],
+            _ when q.Contains("wachowski") => [new() { Id = 9339, MediaType = "person", Name = "Lana Wachowski", KnownForDepartment = "Directing" }],
+            _ => [],
+        };
+        return Task.FromResult(new TmdbPage { Page = 1, TotalPages = 1, TotalResults = results.Count, Results = results });
     }
 
     public Task<TmdbCredits?> GetCreditsAsync(TmdbType type, int id, CancellationToken ct = default)
@@ -350,6 +373,7 @@ public sealed class FakeTmdb : ITmdbClient
     public Task<TmdbCollection?> GetCollectionAsync(int id, CancellationToken ct = default)
     {
         Check();
+        CollectionCalls++;
         return Task.FromResult<TmdbCollection?>(id != 2344 ? null : new TmdbCollection
         {
             Id = 2344,
@@ -359,6 +383,7 @@ public sealed class FakeTmdb : ITmdbClient
             [
                 new() { Id = 604, Title = "Matrix Reloaded", ReleaseDate = "2003-05-15" },
                 new() { Id = 603, Title = "Matrix", ReleaseDate = "1999-03-30" },
+                .. ExtraSagaParts,
             ],
         });
     }
@@ -403,5 +428,23 @@ public sealed class FakeYouTube : IYouTubeClient
         {
             new("abcDEF12345", "Matrix: análisis <completo>", "Canal de cine", DateTime.UtcNow, 12345, TimeSpan.FromMinutes(14)),
         });
+    }
+}
+
+/// <summary>Gemini falso: devuelve lo que diga el test (o tira "no disponible").</summary>
+public sealed class FakeGemini : IGeminiClient
+{
+    public bool IsConfigured { get; set; } = true;
+    public int Calls { get; private set; }
+    public string? LastMimeType { get; private set; }
+    public bool Unavailable { get; set; }
+    public ActorGuess Next { get; set; } = new([new ActorCandidate("Keanu Reeves", 0.92)]);
+
+    public Task<ActorGuess> IdentifyActorAsync(byte[] image, string mimeType, CancellationToken ct = default)
+    {
+        Calls++;
+        LastMimeType = mimeType;
+        if (Unavailable) throw new GeminiUnavailableException("Gemini: se terminó la cuota.");
+        return Task.FromResult(Next);
     }
 }

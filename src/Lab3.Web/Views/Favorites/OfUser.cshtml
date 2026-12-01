@@ -1,0 +1,54 @@
+@model FavoritesViewModel
+@{
+    ViewData["Title"] = $"Favoritos de {Model.DisplayName}";
+    var tabs = new (string Key, string Label)[] { ("peliculas", "Películas"), ("series", "Series"), ("anime", "Anime"), ("actores", "Actores") };
+}
+
+<nav aria-label="breadcrumb" class="small mb-2">
+    <a class="link-secondary" href="/usuario/@Model.UserName">← @Model.DisplayName</a>
+</nav>
+<h1 class="h3 mb-1">♥ Favoritos de @Model.DisplayName</h1>
+<p class="text-body-secondary small mb-3">
+    Los favoritos son públicos.
+    @if (Model.IsMe)
+    {
+        <span>Las secuelas de tus películas favoritas y las películas nuevas de tus actores favoritos aparecen en tu <a href="/actividad?ver=favoritos">actividad</a>.</span>
+    }
+</p>
+
+<ul class="nav nav-pills mb-3">
+    @foreach (var (key, label) in tabs)
+    {
+        <li class="nav-item">
+            <a class="nav-link @(Model.Tab == key ? "active" : "")" aria-current="@(Model.Tab == key ? "page" : null)"
+               href="/usuario/@Model.UserName/favoritos?ver=@key">
+                @label <span class="badge text-bg-secondary">@Model.Counts.GetValueOrDefault(key)</span>
+            </a>
+        </li>
+    }
+</ul>
+
+@if (Model.Tab == "actores")
+{
+    @if (Model.People.Count == 0)
+    {
+        <p class="text-body-secondary">Todavía no hay actores favoritos.</p>
+    }
+    else
+    {
+        <div class="card-grid">
+            @foreach (var p in Model.People)
+            {
+                <partial name="_PersonCard" model="p" />
+            }
+        </div>
+    }
+}
+else if (Model.Titles.Count == 0)
+{
+    <p class="text-body-secondary">Todavía no hay favoritos en esta pestaña.</p>
+}
+else
+{
+    <partial name="_CardGrid" model="Model.Titles" />
+}

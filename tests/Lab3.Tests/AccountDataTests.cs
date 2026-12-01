@@ -130,7 +130,7 @@ public class AccountDataTests
         var res = await a.GetAsync("/cuenta/exportar");
         Assert.Equal("application/zip", res.Content.Headers.ContentType!.MediaType);
         using var zip = new ZipArchive(await res.Content.ReadAsStreamAsync());
-        Assert.Equal(["puntajes_y_reviews.csv", "watchlist.csv", "listas.csv", "diario.csv"], zip.Entries.Select(e => e.Name));
+        Assert.Equal(["puntajes_y_reviews.csv", "watchlist.csv", "listas.csv", "diario.csv", "favoritos_titulos.csv", "favoritos_actores.csv"], zip.Entries.Select(e => e.Name));
         using var reader = new StreamReader(zip.GetEntry("puntajes_y_reviews.csv")!.Open());
         var text = await reader.ReadToEndAsync();
         Assert.Contains("pelicula,603,tt0133093,Matrix,,,9,", text);

@@ -4,6 +4,8 @@ public static class RateLimits
 {
     public const string Auth = "auth";
     public const string Social = "social";
+    /// <summary>Búsqueda de actor por foto con Gemini (PLAN-3 fase 22).</summary>
+    public const string Photo = "photo";
 }
 
 /// <summary>Headers de seguridad y Content-Security-Policy (PLAN.md §8).</summary>

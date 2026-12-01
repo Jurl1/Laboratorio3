@@ -13,6 +13,11 @@ services:
       # APIs externas: las keys solo viven acá, nunca llegan al navegador.
       Tmdb__ReadAccessToken: ${Tmdb__ReadAccessToken:-}
       YouTube__ApiKey: ${YouTube__ApiKey:-}
+      # Búsqueda de actor por foto (PLAN-3 fase 22). Sin key, la función no aparece.
+      Gemini__ApiKey: ${Gemini__ApiKey:-}
+      Gemini__Model: ${Gemini__Model:-gemini-3.5-flash-lite}
+      Gemini__DailyPerUser: ${Gemini__DailyPerUser:-20}
+      Gemini__DailyTotal: ${Gemini__DailyTotal:-200}
       Smtp__Host: ${Smtp__Host:-}
       Smtp__Port: ${Smtp__Port:-587}
       Smtp__User: ${Smtp__User:-}

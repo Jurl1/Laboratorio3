@@ -139,6 +139,10 @@ public class AccountDataController(
             .Select(i => new { List = i.List.Name, i.List.IsPublic, i.Position, i.Title.TmdbType, i.Title.TmdbId, i.Title.Name, i.Note }).ToListAsync(ct);
         var diary = await db.WatchLogs.Where(w => w.UserId == me).OrderBy(w => w.WatchedOn)
             .Select(w => new { w.WatchedOn, w.IsRewatch, w.Title.TmdbType, w.Title.TmdbId, w.Title.Name }).ToListAsync(ct);
+        var favoriteTitles = await db.FavoriteTitles.Where(f => f.UserId == me).OrderBy(f => f.CreatedAt)
+            .Select(f => new { f.Title.TmdbType, f.Title.TmdbId, f.Title.Name, f.Title.IsAnime, f.CreatedAt }).ToListAsync(ct);
+        var favoritePeople = await db.FavoritePeople.Where(f => f.UserId == me).OrderBy(f => f.CreatedAt)
+            .Select(f => new { f.Person.TmdbId, f.Person.Name, f.CreatedAt }).ToListAsync(ct);
 
         using var zip = new MemoryStream();
         using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
@@ -151,6 +155,10 @@ public class AccountDataController(
                 lists.Select(l => new object?[] { l.List, l.IsPublic, l.Position + 1, l.TmdbType.Slug(), l.TmdbId, l.Name, l.Note }));
             Write(archive, "diario.csv", ["fecha", "re_visto", "tipo", "tmdb_id", "titulo"],
                 diary.Select(d => new object?[] { d.WatchedOn.ToString("yyyy-MM-dd"), d.IsRewatch, d.TmdbType.Slug(), d.TmdbId, d.Name }));
+            Write(archive, "favoritos_titulos.csv", ["tipo", "tmdb_id", "titulo", "anime", "agregado"],
+                favoriteTitles.Select(f => new object?[] { f.TmdbType.Slug(), f.TmdbId, f.Name, f.IsAnime, f.CreatedAt.ToString("O") }));
+            Write(archive, "favoritos_actores.csv", ["tmdb_id", "nombre", "agregado"],
+                favoritePeople.Select(f => new object?[] { f.TmdbId, f.Name, f.CreatedAt.ToString("O") }));
         }
 
         return File(zip.ToArray(), "application/zip", $"lab3-mis-datos-{DateTime.UtcNow:yyyyMMdd}.zip");

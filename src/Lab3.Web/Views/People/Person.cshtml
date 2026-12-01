@@ -39,10 +39,13 @@
                 <dd class="col-sm-9">@Display.LongDate(dd)@(age is { } a2 ? $" ({a2} años)" : "")</dd>
             }
         </dl>
-        @if (Model.ImdbId is not null)
-        {
-            <a class="btn btn-outline-light btn-sm mb-3" href="https://www.imdb.com/name/@Model.ImdbId/" target="_blank" rel="noopener noreferrer">Ver en IMDb ↗</a>
-        }
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+            <partial name="_FavoriteButton" model='new FavoriteButton($"/favoritos/persona/{Model.Id}", ViewData["IsFavorite"] is true, $"/persona/{Model.Id}")' />
+            @if (Model.ImdbId is not null)
+            {
+                <a class="btn btn-outline-light" href="https://www.imdb.com/name/@Model.ImdbId/" target="_blank" rel="noopener noreferrer">Ver en IMDb ↗</a>
+            }
+        </div>
 
         @if (Model.Biography is not null)
         {

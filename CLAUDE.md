@@ -8,7 +8,7 @@ Trabajo práctico de la materia **Laboratorio 3** (UBP).
 Sitio de reviews de películas, series y animes, estilo IMDb.
 Autor: **Santiago Juri Nam**. Usar el nombre completo en README, footer, "Acerca de" y cualquier documento de entrega.
 
-**`PLAN.md` (fases 0–8) y `PLAN-2.md` (fases 9–18, features tipo IMDb) son la fuente de verdad.** Si algo de este archivo choca con el plan, preguntar antes de decidir.
+**`PLAN.md` (fases 0–8), `PLAN-2.md` (fases 9–18, features tipo IMDb) y `PLAN-3.md` (fases 19–22, favoritos y búsqueda por foto) son la fuente de verdad.** Si algo de este archivo choca con el plan, preguntar antes de decidir.
 
 ## Cómo trabajar conmigo
 
@@ -31,7 +31,7 @@ Autor: **Santiago Juri Nam**. Usar el nombre completo en README, footer, "Acerca
 | DB | MySQL 8.4 LTS (`mysql:8.4`) + phpMyAdmin 5.2 (requisito de la cátedra) |
 | ORM | EF Core + `MySql.EntityFrameworkCore` (Oracle; Pomelo no soporta EF 10), migraciones versionadas |
 | Auth | ASP.NET Core Identity |
-| APIs | TMDB, única fuente del catálogo (películas, series y anime) + YouTube (embed + Data API v3) |
+| APIs | TMDB, única fuente del catálogo (películas, series y anime) + YouTube (embed + Data API v3) + Gemini (solo búsqueda de actor por foto) |
 | Deploy | Docker Compose en un LXC de Proxmox, expuesto con Cloudflare Tunnel |
 
 ## Entorno
@@ -58,6 +58,7 @@ Autor: **Santiago Juri Nam**. Usar el nombre completo en README, footer, "Acerca
 - **SQL portable:** los tests corren en SQLite y el CI también en MySQL. Nada de SQL específico de un motor (sin índices filtrados, sin `jsonb`, nombres de columna sin comillas en los `CHECK`).
 - **TMDB:** atribución obligatoria (logo + "This product uses the TMDB API but is not endorsed or certified by TMDB"). "Dónde ver" atribuye a JustWatch.
 - **Una sola API de catálogo:** TMDB. No agregar Jikan, OMDb ni otras fuentes sin preguntar. El anime sale de TMDB (género `16` + keyword `210024`). A IMDb solo se linkea con `imdb_id`.
+- **Gemini:** solo sugiere nombres a partir de una foto; cada nombre se confirma en TMDB y lo que se muestra sale de TMDB. La foto no se guarda (solo su hash). Key en `Gemini__ApiKey`, mandada en el header `x-goog-api-key`, nunca en la URL. Topes: 20 por usuario y 200 por sitio cada 24 h.
 - **YouTube Data API:** ~100 búsquedas por día. Cachear 7 días por título. Trailers siempre por embed (`youtube-nocookie.com`), que no gasta cuota.
 - **Formularios POST:** anti-forgery token siempre.
 - **HTML de usuario:** no se acepta. Las reviews son texto plano escapado por Razor.
@@ -137,6 +138,10 @@ docker compose -f deploy/docker-compose.yml logs -f app
 | 16 | Perfil: estadísticas, avatar, importar IMDb, exportar | 🧪 Código + tests OK. Volumen `avatars` nuevo |
 | 17 | Moderación y admin | 🧪 Código + tests OK. Falta definir `Admin__UserName` |
 | 18 | UX y rendimiento: autocompletado, recomendaciones, CI | 🧪 Código + tests OK (sin output cache: ver PLAN-2 §7) |
+| 19 | Favoritos de películas, series y anime (públicos), `/usuario/{u}/favoritos` (`PLAN-3.md`) | 🧪 Código + tests OK. Migración `FavoritosTitulos` |
+| 20 | Favoritos de actores: tabla `People` + `FavoritePeople` | 🧪 Código + tests OK. Migración `FavoritosPersonas` |
+| 21 | Novedades de favoritos en `/actividad` (sagas y actores), worker diario `FavoritesWatcher` | 🧪 Código + tests OK. Migración `Novedades` |
+| 22 | Buscar actor por foto con Gemini (`/personas/buscar-por-foto`) | 🧪 Código + tests OK con Gemini falso. Migración `BusquedaPorFoto`. Falta `Gemini__ApiKey` y la prueba con fotos reales (paso 0) |
 | Extra | Migración a MySQL 8.4 + phpMyAdmin (requisito de la cátedra). Migración EF única `Inicial` | 🧪 Tests OK en SQLite; el CI los corre también en MySQL. Falta deploy (base nueva, vacía) |
 
 ## Pendientes a confirmar

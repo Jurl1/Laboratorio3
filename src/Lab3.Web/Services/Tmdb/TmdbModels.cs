@@ -48,6 +48,8 @@ public sealed class TmdbItem
     public string? Job { get; set; }
     public string? Department { get; set; }
     public int? EpisodeCount { get; set; }
+    /// <summary>Posición en el reparto (0 = protagonista). Filtra cameos en las novedades (PLAN-3 fase 21).</summary>
+    public int? Order { get; set; }
 
     // Solo detalle.
     public int? Runtime { get; set; }

@@ -475,3 +475,14 @@ html { font-size: 15px; }
 @media (max-width: 575.98px) { .watch-toggle { top: 1.25rem; transform: none; } }
 
 .series-progress-bar { max-width: 22rem; }
+
+/* ---------- Novedades de favoritos en la actividad (PLAN-3 fase 21) ---------- */
+.feed-release { border-left: 4px solid var(--bs-danger); }
+.feed-release-poster { width: 92px; }
+.feed-release-poster img, .feed-release-poster .poster { width: 92px; }
+.min-w-0 { min-width: 0; }
+
+/* ---------- Búsqueda de actor por foto (PLAN-3 fase 22) ---------- */
+.photo-best { border-left: 4px solid var(--bs-warning); }
+.photo-best-img { width: 120px; }
+.photo-best-img img, .photo-best-img .poster { width: 120px; }

@@ -40,6 +40,8 @@ public interface ITmdbClient
 
     /// <summary>Persona con filmografía (combined_credits). Null si no existe.</summary>
     Task<TmdbPerson?> GetPersonAsync(int id, string? language = null, CancellationToken ct = default);
+    /// <summary>GET /search/person: para confirmar en TMDB los nombres que sugiere Gemini (PLAN-3 fase 22).</summary>
+    Task<TmdbPage> SearchPeopleAsync(string query, CancellationToken ct = default);
     /// <summary>Reparto y equipo completos. Series: aggregate_credits (todas las temporadas).</summary>
     Task<TmdbCredits?> GetCreditsAsync(TmdbType type, int id, CancellationToken ct = default);
     Task<TmdbCollection?> GetCollectionAsync(int id, CancellationToken ct = default);
@@ -116,6 +118,9 @@ public sealed class TmdbClient(HttpClient http, IOptions<TmdbOptions> options, I
 
     public Task<TmdbPerson?> GetPersonAsync(int id, string? language = null, CancellationToken ct = default) =>
         GetAsync<TmdbPerson>($"person/{id}?language={Uri.EscapeDataString(language ?? _opt.Language)}&append_to_response=combined_credits,external_ids", ct, allowNotFound: true);
+
+    public Task<TmdbPage> SearchPeopleAsync(string query, CancellationToken ct = default) =>
+        GetPageAsync($"search/person?query={Uri.EscapeDataString(query)}&page=1&include_adult=false&language={_opt.Language}", ct);
 
     public Task<TmdbCredits?> GetCreditsAsync(TmdbType type, int id, CancellationToken ct = default) =>
         GetAsync<TmdbCredits>(type == TmdbType.Movie

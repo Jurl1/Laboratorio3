@@ -200,6 +200,42 @@ namespace Lab3.Web.Migrations
                     b.ToTable("EpisodeWatches");
                 });
 
+            modelBuilder.Entity("Lab3.Web.Data.FavoritePerson", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("PersonId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("UserId", "PersonId");
+
+                    b.HasIndex("PersonId");
+
+                    b.ToTable("FavoritePeople");
+                });
+
+            modelBuilder.Entity("Lab3.Web.Data.FavoriteTitle", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("TitleId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("UserId", "TitleId");
+
+                    b.HasIndex("TitleId");
+
+                    b.ToTable("FavoriteTitles");
+                });
+
             modelBuilder.Entity("Lab3.Web.Data.ImportJob", b =>
                 {
                     b.Property<int>("Id")
@@ -323,6 +359,117 @@ namespace Lab3.Web.Migrations
                     b.HasIndex("UserId", "ReadAt");
 
                     b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("Lab3.Web.Data.Person", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("KnownForDepartment")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<DateTime>("LastSyncedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("ProfilePath")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int>("TmdbId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TmdbId")
+                        .IsUnique();
+
+                    b.ToTable("People", (string)null);
+                });
+
+            modelBuilder.Entity("Lab3.Web.Data.PhotoSearch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ImageHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int?>("MatchedPersonId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("MatchedPersonId");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("PhotoSearches");
+                });
+
+            modelBuilder.Entity("Lab3.Web.Data.RelatedRelease", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Character")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int?>("CollectionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CollectionName")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime>("DetectedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("PersonId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TitleId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CollectionId");
+
+                    b.HasIndex("DetectedAt");
+
+                    b.HasIndex("PersonId");
+
+                    b.HasIndex("TitleId", "CollectionId")
+                        .IsUnique();
+
+                    b.HasIndex("TitleId", "PersonId")
+                        .IsUnique();
+
+                    b.ToTable("RelatedReleases");
                 });
 
             modelBuilder.Entity("Lab3.Web.Data.Report", b =>
@@ -488,6 +635,13 @@ namespace Lab3.Web.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
+                    b.Property<int?>("CollectionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CollectionName")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
                     b.Property<string>("GenresJson")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -538,6 +692,8 @@ namespace Lab3.Web.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CollectionId");
 
                     b.HasIndex("TmdbType", "TmdbId")
                         .IsUnique();
@@ -834,6 +990,44 @@ namespace Lab3.Web.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Lab3.Web.Data.FavoritePerson", b =>
+                {
+                    b.HasOne("Lab3.Web.Data.Person", "Person")
+                        .WithMany()
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Lab3.Web.Data.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Person");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Lab3.Web.Data.FavoriteTitle", b =>
+                {
+                    b.HasOne("Lab3.Web.Data.Title", "Title")
+                        .WithMany()
+                        .HasForeignKey("TitleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Lab3.Web.Data.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Title");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Lab3.Web.Data.ImportJob", b =>
                 {
                     b.HasOne("Lab3.Web.Data.ApplicationUser", "User")
@@ -880,6 +1074,42 @@ namespace Lab3.Web.Migrations
                     b.Navigation("Review");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Lab3.Web.Data.PhotoSearch", b =>
+                {
+                    b.HasOne("Lab3.Web.Data.Person", "MatchedPerson")
+                        .WithMany()
+                        .HasForeignKey("MatchedPersonId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Lab3.Web.Data.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MatchedPerson");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Lab3.Web.Data.RelatedRelease", b =>
+                {
+                    b.HasOne("Lab3.Web.Data.Person", "Person")
+                        .WithMany()
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Lab3.Web.Data.Title", "Title")
+                        .WithMany()
+                        .HasForeignKey("TitleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Person");
+
+                    b.Navigation("Title");
                 });
 
             modelBuilder.Entity("Lab3.Web.Data.Report", b =>

@@ -1,4 +1,5 @@
 @model SearchViewModel
+@inject Lab3.Web.Services.Gemini.IGeminiClient Gemini
 @{
     ViewData["Title"] = Model.Query.Length > 0 ? $"Buscar: {Model.Query}" : "Buscar";
     var tabs = new (string Key, string Label, int Count)[]
@@ -27,6 +28,10 @@
            placeholder="Título de película, serie o anime" aria-label="Buscar" />
     <button class="btn btn-warning" type="submit">Buscar</button>
 </form>
+@if (Gemini.IsConfigured)
+{
+    <p class="small mb-4 mt-n2"><a href="/personas/buscar-por-foto">📷 ¿No sabés el nombre? Buscá un actor por foto</a></p>
+}
 
 @if (Model.CatalogError is not null)
 {

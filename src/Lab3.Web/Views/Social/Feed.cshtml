@@ -1,33 +1,67 @@
 @model FeedViewModel
 @{
     ViewData["Title"] = "Actividad";
+    var filters = new (string Key, string Label)[] { ("todo", "Todo"), ("seguidos", "Personas que sigo"), ("favoritos", "Mis favoritos") };
+    var entryData = new ViewDataDictionary(ViewData) { ["ShowTitle"] = true, ["Today"] = Model.Today };
 }
 
 <h1 class="h3 mb-2">Actividad</h1>
-<p class="text-body-secondary small">Lo último que puntuaron y reseñaron las @Model.Following @(Model.Following == 1 ? "persona" : "personas") que seguís.</p>
+<p class="text-body-secondary small">
+    Lo último que puntuaron y reseñaron las @Model.Following @(Model.Following == 1 ? "persona" : "personas") que seguís,
+    y las secuelas y películas nuevas de tus favoritos.
+</p>
 
-@if (Model.Following == 0)
+<ul class="nav nav-pills mb-3">
+    @foreach (var (key, label) in filters)
+    {
+        <li class="nav-item">
+            <a class="nav-link @(Model.Filter == key ? "active" : "")" aria-current="@(Model.Filter == key ? "page" : null)" href="/actividad?ver=@key">@label</a>
+        </li>
+    }
+</ul>
+
+@if (Model.Entries.Count == 0)
 {
-    <p class="text-body-secondary">Todavía no seguís a nadie. Entrá al perfil de alguien desde una review y tocá “Seguir”.</p>
-}
-else if (Model.Items.Count == 0)
-{
-    <p class="text-body-secondary">Todavía no hay actividad.</p>
+    <p class="text-body-secondary">
+        @if (Model.Following == 0 && Model.Favorites == 0)
+        {
+            <span>Seguí usuarios o favoriteá películas y actores para ver novedades acá.</span>
+        }
+        else if (Model.Filter == "seguidos" && Model.Following == 0)
+        {
+            <span>Todavía no seguís a nadie. Entrá al perfil de alguien desde una review y tocá “Seguir”.</span>
+        }
+        else if (Model.Filter == "favoritos" && Model.Favorites == 0)
+        {
+            <span>Todavía no tenés favoritos. Tocá ♡ en una película o en un actor.</span>
+        }
+        else
+        {
+            <span>Todavía no hay actividad.</span>
+        }
+    </p>
 }
 else
 {
-    @foreach (var r in Model.Items)
+    @foreach (var e in Model.Entries)
     {
-        <partial name="_ReviewCard" model="r" view-data='new ViewDataDictionary(ViewData) { ["ShowTitle"] = true }' />
+        if (e.Review is not null)
+        {
+            <partial name="_ReviewCard" model="e.Review" view-data="entryData" />
+        }
+        else if (e.Release is not null)
+        {
+            <partial name="_FeedRelease" model="e.Release" view-data="entryData" />
+        }
     }
 
     @if (Model.TotalPages > 1)
     {
         <nav aria-label="Páginas">
             <ul class="pagination justify-content-center">
-                <li class="page-item @(Model.Page <= 1 ? "disabled" : "")"><a class="page-link" href="/actividad?pagina=@(Model.Page - 1)">Anterior</a></li>
+                <li class="page-item @(Model.Page <= 1 ? "disabled" : "")"><a class="page-link" href="/actividad?ver=@Model.Filter&pagina=@(Model.Page - 1)">Anterior</a></li>
                 <li class="page-item disabled"><span class="page-link">@Model.Page de @Model.TotalPages</span></li>
-                <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")"><a class="page-link" href="/actividad?pagina=@(Model.Page + 1)">Siguiente</a></li>
+                <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")"><a class="page-link" href="/actividad?ver=@Model.Filter&pagina=@(Model.Page + 1)">Siguiente</a></li>
             </ul>
         </nav>
     }

@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab3 — Presentación Laboratorio 3</title>
+<meta name="author" content="Santiago Juri Nam">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+:root {
+  --dark: #121419;
+  --dark2: #1C1F27;
+  --light: #F4F1E8;
+  --paper: #FFFDF6;
+  --ink: #1B1D22;
+  --muted: #A9AEB8;
+  --muted-dark: #4A4F5A;
+  --gold: #F5C518;
+  --gold-deep: #7A5A00;
+}
+
+section {
+  box-sizing: border-box;
+  padding: 128px 128px 160px;
+  background: var(--dark);
+  color: var(--light);
+  font-family: 'Inter', Arial, sans-serif;
+  font-size: 32px;
+  display: flex;
+  flex-direction: column;
+  counter-increment: page;
+}
+section.light { background: var(--light); color: var(--ink); }
+section.gold { background: var(--gold); color: var(--ink); }
+section.cover { padding: 128px; }
+
+h1, h2, h3 { font-family: 'Space Grotesk', Arial, sans-serif; margin: 0; }
+h1 { font-size: 200px; font-weight: 700; line-height: 1; letter-spacing: -4px; }
+h2 { font-size: 72px; font-weight: 600; line-height: 1.1; margin-bottom: 56px; }
+h3 { font-size: 36px; font-weight: 600; line-height: 1.2; margin-bottom: 14px; }
+p { margin: 0; line-height: 1.4; }
+
+.eyebrow { font-size: 24px; font-weight: 600; letter-spacing: 4px; text-transform: uppercase; color: var(--gold); margin-bottom: 20px; }
+.light .eyebrow { color: var(--gold-deep); }
+.lead { font-size: 44px; line-height: 1.3; color: var(--muted); max-width: 1500px; }
+.light .lead { color: var(--muted-dark); }
+.gold .lead { color: var(--ink); }
+
+.cards { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 32px; }
+.cards.two { grid-template-columns: 1fr 1fr; }
+.cards.four { grid-template-columns: 1fr 1fr 1fr 1fr; }
+.card { background: var(--dark2); border-radius: 20px; padding: 36px 40px; border-top: 6px solid var(--gold); }
+.light .card { background: var(--paper); border-top: 6px solid var(--gold-deep); }
+.card p { font-size: 28px; color: var(--muted); }
+.light .card p { color: var(--muted-dark); }
+.card .icon { display: block; color: var(--gold); width: 56px; height: 56px; margin-bottom: 20px; }
+
+.rise { animation: rise 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 120ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+
+.foot { position: absolute; left: 128px; bottom: 64px; width: 1664px; display: flex; justify-content: space-between; color: var(--muted); }
+.light .foot { color: var(--muted-dark); }
+.foot p { font-size: 24px; }
+
+
+/* Portada */
+.cover .bar { width: 160px; height: 12px; background: var(--gold); margin-bottom: 48px; }
+.cover .lead { margin-top: 32px; }
+.cover .spacer { flex: 1; }
+.cover .who { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 44px; font-weight: 600; }
+.cover .meta { font-size: 28px; color: var(--muted); margin-top: 8px; }
+
+/* Números */
+.stats { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 32px; margin-top: 24px; }
+.stat { border-left: 6px solid var(--gold); padding-left: 32px; }
+.stat .n { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 160px; font-weight: 700; line-height: 1; color: var(--gold); }
+.stat .l { font-size: 32px; color: var(--light); margin-top: 16px; }
+
+/* Arquitectura */
+.flow { display: flex; align-items: center; margin-bottom: 48px; }
+.node { flex: 1; background: var(--dark2); border-radius: 20px; padding: 32px; border: 2px solid #3A3F4B; }
+.node.main { border: 2px solid var(--gold); }
+.node p { font-size: 26px; color: var(--muted); }
+.flow x-connector { width: 96px; height: 0; color: var(--gold); border-width: 4px; }
+
+/* Tablas */
+.tbl { width: 100%; font-size: 30px; color: var(--ink); }
+.tbl .head { background: var(--ink); }
+.tbl .head th { color: var(--light); }
+.dark-tbl { width: 100%; font-size: 30px; color: var(--light); }
+.dark-tbl .head { background: var(--gold); }
+.dark-tbl .head th { color: var(--ink); }
+
+/* Comunidad */
+.formula { margin-top: 48px; display: flex; align-items: baseline; gap: 40px; }
+.formula .f { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 48px; font-weight: 600; color: var(--gold); white-space: nowrap; }
+.formula .x { font-size: 26px; color: var(--muted); }
+
+/* Datos */
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; }
+.chips { display: flex; flex-wrap: wrap; gap: 16px; align-content: flex-start; }
+.chip { font-size: 26px; background: var(--dark2); border: 2px solid #3A3F4B; border-radius: 40px; padding: 10px 24px; }
+.points { font-size: 30px; line-height: 1.4; color: var(--light); padding-left: 36px; }
+.points li { margin-bottom: 24px; }
+
+/* Seguridad */
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; }
+.checks { font-size: 30px; line-height: 1.4; color: var(--ink); padding-left: 36px; }
+.checks li { margin-bottom: 24px; }
+
+/* Infra */
+.note { font-size: 30px; color: var(--muted); margin-top: 40px; max-width: 1500px; }
+.light .note { color: var(--muted-dark); }
+
+/* Cierre */
+.gold h1 { color: var(--ink); }
+.gold .links { margin-top: 64px; display: flex; flex-direction: column; gap: 12px; }
+.gold .links p { font-size: 36px; font-weight: 600; }
+.gold .spacer { flex: 1; }
+.gold .sign { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 32px; font-weight: 600; }
+
+/* ---- Visor ---- */
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+#stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0; }
+#stage > section { position: absolute; inset: 0; width: 1920px; height: 1080px; display: none; }
+#stage > section.active { display: flex; }
+aside { display: none; }
+.tbl, .dark-tbl { border-collapse: collapse; }
+.tbl th, .tbl td, .dark-tbl th, .dark-tbl td { text-align: left; padding: 22px 32px; }
+.tbl td { border-bottom: 2px solid #D9D4C5; }
+.dark-tbl td { border-bottom: 2px solid #3A3F4B; }
+#notes { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(18,20,25,.94); color: #F4F1E8;
+  font: 18px/1.45 Inter, Arial, sans-serif; padding: 16px 24px; display: none; z-index: 10; }
+body.show-notes #notes { display: block; }
+#hint { position: fixed; right: 16px; bottom: 12px; font: 13px Inter, Arial, sans-serif; color: #888;
+  opacity: 0; transition: opacity .4s; pointer-events: none; z-index: 11; }
+body.idle-off #hint { opacity: 1; }
+@media print {
+  @page { size: 1920px 1080px; margin: 0; }
+  html, body { overflow: visible; height: auto; background: none; }
+  #stage { position: static; transform: none !important; width: auto; height: auto; }
+  #stage > section { position: relative; display: flex !important; break-after: page; }
+  .rise { animation: none; }
+  #notes, #hint { display: none !important; }
+}
+</style>
+</head>
+<body>
+<div id="stage">
+<section id="cover" class="cover" data-transition="fade">
+<div class="bar"></div>
+<p class="eyebrow">Laboratorio 3 · Trabajo final · UBP · 2026</p>
+<h1>Lab3</h1>
+<p class="lead">Reviews de películas, series y anime, al estilo IMDb.</p>
+<div class="spacer"></div>
+<p class="who">Santiago Juri Nam</p>
+<p class="meta">lab3.juriserver.website</p>
+<aside>Presentación del trabajo final de Laboratorio 3: Lab3, un sitio de reviews de películas, series y anime inspirado en IMDb. Está online en lab3.juriserver.website.</aside>
+</section>
+<section id="idea" class="light">
+<p class="eyebrow">Qué es</p>
+<h2>Un sitio de reviews de películas, series y anime</h2>
+<div class="cards">
+<div class="card rise" style="--i:1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><h3>Catálogo</h3><p>Películas, series y anime de TMDB, en español.</p></div>
+<div class="card rise" style="--i:2"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg><h3>Puntajes y reviews</h3><p>Los usuarios puntúan del 1 al 10 y escriben reseñas.</p></div>
+<div class="card rise" style="--i:3"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><h3>Seguimiento</h3><p>Watchlist, listas y episodios vistos.</p></div>
+</div>
+<div class="foot"><p>Lab3 · Laboratorio 3 · Santiago Juri Nam</p><p class="pg"></p></div>
+<aside>Lab3 es un sitio de reviews al estilo IMDb: el catálogo sale de TMDB, los usuarios puntúan y comentan, y cada uno lleva su propio seguimiento.</aside>
+</section>
+<section id="arquitectura">
+<p class="eyebrow">Arquitectura</p>
+<h2>Cómo funciona por dentro</h2>
+<div class="flow">
+<div class="node rise" style="--i:1"><h3>Navegador</h3><p>El usuario entra a lab3.juriserver.website.</p></div>
+<span style="font-size:56px;color:var(--gold);padding:0 24px">→</span>
+<div class="node rise" style="--i:2"><h3>Cloudflare</h3><p>HTTPS y túnel hasta el servidor, sin abrir puertos.</p></div>
+<span style="font-size:56px;color:var(--gold);padding:0 24px">→</span>
+<div class="node main rise" style="--i:3"><h3>App ASP.NET</h3><p>Controladores → servicios → EF Core.</p></div>
+<span style="font-size:56px;color:var(--gold);padding:0 24px">→</span>
+<div class="node rise" style="--i:4"><h3>MySQL 8.4</h3><p>Usuarios, reviews, listas y caché.</p></div>
+</div>
+<div class="cards">
+<div class="card rise" style="--i:5"><h3>APIs externas</h3><p>TMDB para el catálogo y YouTube para trailers. Las respuestas se guardan en caché.</p></div>
+<div class="card rise" style="--i:6"><h3>phpMyAdmin</h3><p>Administra la base. Solo accesible desde la red local.</p></div>
+<div class="card rise" style="--i:7"><h3>Servidor</h3><p>Docker Compose en un contenedor de Proxmox, con backup diario.</p></div>
+</div>
+<div class="foot"><p>Lab3 · Laboratorio 3 · Santiago Juri Nam</p><p class="pg"></p></div>
+<aside>El pedido entra por Cloudflare, que lo manda por un túnel al servidor. La aplicación sigue el patrón MVC: los controladores llaman a servicios, y los servicios usan Entity Framework Core para hablar con MySQL. Los datos de películas vienen de TMDB y se guardan en caché. Todo corre en Docker en mi servidor Proxmox.</aside>
+</section>
+<section id="stack" class="light">
+<p class="eyebrow">Tecnologías</p>
+<h2>Con qué está hecho</h2>
+<table class="tbl">
+<tr class="head"><th style="width:26%">Parte</th><th>Tecnología</th></tr>
+<tr><td>Frontend</td><td>Vistas Razor (HTML), Bootstrap 5, CSS propio y JavaScript con jQuery</td></tr>
+<tr><td>Base de datos</td><td>MySQL 8.4 con Entity Framework Core, administrada con phpMyAdmin</td></tr>
+<tr><td>Usuarios</td><td>ASP.NET Core Identity, con roles usuario y admin</td></tr>
+<tr><td>APIs</td><td>TMDB (catálogo) y YouTube (trailers)</td></tr>
+<tr><td>Servidor</td><td>Docker Compose en Proxmox, publicado con Cloudflare</td></tr>
+</table>
+<div class="foot"><p>Lab3 · Laboratorio 3 · Santiago Juri Nam</p><p class="pg"></p></div>
+<aside>El sitio está hecho en ASP.NET Core MVC. Los datos se guardan en MySQL a través de Entity Framework, y la base se administra con phpMyAdmin. Corre en mi servidor con Docker y se publica con Cloudflare.</aside>
+</section>
+<section id="tablas">
+<p class="eyebrow">Base de datos</p>
+<h2 style="margin-bottom:40px">Cómo se conectan las tablas</h2>
+<figure style="margin:0">
+<svg viewBox="0 0 1664 500" role="img" aria-label="Todas las tablas cuelgan de Usuarios y Títulos. Reviews, Bookmarks, WatchLogs y las listas unen a un usuario con un título; likes y comentarios dependen de una review; episodios dependen de un título; seguidores, notificaciones, denuncias, moderación e importaciones dependen solo del usuario." style="display:block;width:100%;height:auto" font-family="Inter, Arial, sans-serif">
+<g stroke="#6B7180" stroke-width="3" fill="none">
+<path d="M300 164 L612 32"/><path d="M300 164 L612 120"/><path d="M300 164 L612 208"/><path d="M300 164 L612 296"/>
+<path d="M1052 32 L1364 164"/><path d="M1052 120 L1364 164"/><path d="M1052 208 L1364 164"/><path d="M1052 296 L1364 164"/>
+<path d="M150 234 L150 380"/><path d="M832 328 L832 380"/><path d="M1514 234 L1514 380"/>
+</g>
+<rect x="0" y="94" width="300" height="140" rx="20" fill="#1C1F27" stroke="#F5C518" stroke-width="4"/>
+<text x="150" y="162" text-anchor="middle" font-family="Space Grotesk, Arial, sans-serif" font-size="38" font-weight="700" fill="#F4F1E8">Usuarios</text>
+<text x="150" y="200" text-anchor="middle" font-size="22" fill="#A9AEB8">AspNetUsers</text>
+<rect x="1364" y="94" width="300" height="140" rx="20" fill="#1C1F27" stroke="#F5C518" stroke-width="4"/>
+<text x="1514" y="162" text-anchor="middle" font-family="Space Grotesk, Arial, sans-serif" font-size="38" font-weight="700" fill="#F4F1E8">Títulos</text>
+<text x="1514" y="200" text-anchor="middle" font-size="22" fill="#A9AEB8">Titles</text>
+<g fill="#1C1F27" stroke="#3A3F4B" stroke-width="2">
+<rect x="612" y="0" width="440" height="64" rx="14"/><rect x="612" y="88" width="440" height="64" rx="14"/>
+<rect x="612" y="176" width="440" height="64" rx="14"/><rect x="612" y="264" width="440" height="64" rx="14" stroke="#F5C518"/>
+</g>
+<g font-family="Space Grotesk, Arial, sans-serif" font-size="28" font-weight="600" fill="#F4F1E8">
+<text x="640" y="42">Bookmarks</text><text x="640" y="130">WatchLogs</text><text x="640" y="218">UserLists → Items</text><text x="640" y="306">Reviews</text>
+</g>
+<g font-size="22" fill="#A9AEB8" text-anchor="end">
+<text x="1024" y="41">watchlist</text><text x="1024" y="129">diario</text><text x="1024" y="217">listas</text><text x="1024" y="305">puntaje y reseña</text>
+</g>
+<g fill="none" stroke="#3A3F4B" stroke-width="2" stroke-dasharray="8 8">
+<rect x="0" y="380" width="540" height="120" rx="16"/><rect x="612" y="380" width="440" height="120" rx="16"/><rect x="1124" y="380" width="540" height="120" rx="16"/>
+</g>
+<g font-size="20" font-weight="600" fill="#F5C518" letter-spacing="2">
+<text x="28" y="416">SOLO DEL USUARIO</text><text x="640" y="416">DE UNA REVIEW</text><text x="1152" y="416">DE UN TÍTULO</text>
+</g>
+<g font-size="24" fill="#F4F1E8">
+<text x="28" y="452">UserFollows · Notifications · Reports</text><text x="28" y="484">ModerationLogs · ImportJobs</text>
+<text x="640" y="452">ReviewLikes</text><text x="640" y="484">ReviewComments</text>
+<text x="1152" y="452">Episodes → EpisodeWatches</text><text x="1152" y="484" fill="#A9AEB8">episodios vistos por usuario</text>
+</g>
+</svg>
+<figcaption style="font-size:26px;color:var(--muted);margin-top:28px">Cada línea es una clave foránea: si se borra un usuario o un título, se borra lo suyo en cascada. ApiCache (caché de TMDB) va aparte.</figcaption>
+</figure>
+<div class="foot"><p>Lab3 · Laboratorio 3 · Santiago Juri Nam</p><p class="pg"></p></div>
+<aside>Casi todo depende de dos tablas: Usuarios y Títulos. En el medio están las que unen a un usuario con un título: reviews, watchlist, diario y listas. Los likes y comentarios cuelgan de una review, los episodios de un título, y cosas como seguidores o notificaciones solo del usuario. Todo se ve y se administra desde phpMyAdmin.</aside>
+</section>
+<section id="catalogo">
+<p class="eyebrow">Funciones</p>
+<h2>Catálogo</h2>
+<div class="cards">
+<div class="card rise" style="--i:1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><h3>Búsqueda</h3><p>Películas, series, anime y personas, con sugerencias mientras escribís.</p></div>
+<div class="card rise" style="--i:2"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg><h3>Ficha del título</h3><p>Sinopsis, trailer, reparto, dónde verlo, sagas e imágenes.</p></div>
+<div class="card rise" style="--i:3"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><h3>Explorar</h3><p>Populares, Top 100, próximos estrenos y filtros.</p></div>
+</div>
+<p class="note">Los datos vienen de TMDB en español y se guardan en caché en la base, así no se repiten pedidos a la API.</p>
+<div class="foot"><p>Lab3 · Laboratorio 3 · Santiago Juri Nam</p><p class="pg"></p></div>
+<aside>Se puede buscar cualquier título o persona, ver su ficha con el trailer y dónde verlo, y explorar listas como populares o próximos estrenos. Todo sale de TMDB y queda en caché en la tabla ApiCache.</aside>
+</section>
+<section id="series" class="light">
+<p class="eyebrow">Funciones</p>
+<h2>Series</h2>
+<div class="cards">
+<div class="card rise" style="--i:1"><h3>Temporadas y episodios</h3><p>Cada episodio tiene su página y sus reviews.</p></div>
+<div class="card rise" style="--i:2"><h3>Episodios vistos</h3><p>Se marcan con un click y se ve el progreso de la serie.</p></div>
+<div class="card rise" style="--i:3"><h3>Nombre original</h3><p>Título en español y, debajo, el original.</p></div>
+</div>
+<div class="foot"><p>Lab3 · Laboratorio 3 · Santiago Juri Nam</p><p class="pg"></p></div>
+<aside>Las series se ven por temporada. Cada episodio se puede puntuar por separado y marcar como visto.</aside>
+</section>
+<section id="comunidad">
+<p class="eyebrow">Funciones</p>
+<h2>Puntajes y reviews</h2>
+<div class="cards">
+<div class="card rise" style="--i:1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg><h3>Puntuar</h3><p>Del 1 al 10. Una review por usuario y título, o por episodio.</p></div>
+<div class="card rise" style="--i:2"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><h3>Reviews</h3><p>Texto opcional, aviso de spoilers, likes y comentarios.</p></div>
+<div class="card rise" style="--i:3"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5"/><path d="M13 17V8"/><path d="M18 17v-9"/></svg><h3>Top Lab3</h3><p>Ranking armado con los puntajes de los usuarios del sitio.</p></div>
+</div>
+<p class="note">La base no deja guardar un puntaje fuera de 1 a 10 ni dos reviews del mismo usuario para el mismo título.</p>
+<div class="foot"><p>Lab3 · Laboratorio 3 · Santiago Juri Nam</p><p class="pg"></p></div>
+<aside>Cada usuario puntúa del 1 al 10 y puede escribir una review. Con esos puntajes se arma el ranking Top Lab3. Las reglas también están en la base: un CHECK para el puntaje y un índice único para no duplicar reviews.</aside>
+</section>
+<section id="cuenta" class="light">
+<p class="eyebrow">Funciones</p>
+<h2>Tu cuenta</h2>
+<div class="cards four">
+<div class="card rise" style="--i:1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><h3>Watchlist</h3><p>Pendiente, Viendo, Visto o Abandonado.</p></div>
+<div class="card rise" style="--i:2"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><h3>Listas</h3><p>Propias, públicas o privadas.</p></div>
+<div class="card rise" style="--i:3"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><h3>Diario</h3><p>Lo que viste cada día.</p></div>
+<div class="card rise" style="--i:4"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5"/><path d="M13 17V8"/><path d="M18 17v-9"/></svg><h3>Estadísticas</h3><p>Lo visto por año, calculado desde la base.</p></div>
+</div>
+<p class="note">También se pueden importar los puntajes de IMDb (CSV), exportar los datos propios y borrar la cuenta.</p>
+<div class="foot"><p>Lab3 · Laboratorio 3 · Santiago Juri Nam</p><p class="pg"></p></div>
+<aside>Cada usuario tiene su watchlist con estados, sus listas, un diario y estadísticas. Además puede traer sus puntajes desde IMDb, descargar sus datos o borrar la cuenta.</aside>
+</section>
+<section id="social">
+<p class="eyebrow">Funciones</p>
+<h2>Social</h2>
+<div class="cards four">
+<div class="card rise" style="--i:1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><h3>Seguir</h3><p>Seguir a otros usuarios.</p></div>
+<div class="card rise" style="--i:2"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><h3>Actividad</h3><p>Ver lo que puntúan.</p></div>
+<div class="card rise" style="--i:3"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><h3>Comentarios</h3><p>Comentar reviews.</p></div>
+<div class="card rise" style="--i:4"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg><h3>Avisos</h3><p>Likes, comentarios y seguidores nuevos.</p></div>
+</div>
+<div class="foot"><p>Lab3 · Laboratorio 3 · Santiago Juri Nam</p><p class="pg"></p></div>
+<aside>Los usuarios pueden seguirse, ver la actividad de los demás, comentar reviews y recibir avisos.</aside>
+</section>
+<section id="moderacion" class="light">
+<p class="eyebrow">Funciones</p>
+<h2>Administración</h2>
+<div class="cards">
+<div class="card rise" style="--i:1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><h3>Denuncias</h3><p>Reviews, comentarios o listas, por spoiler, ofensivo o spam.</p></div>
+<div class="card rise" style="--i:2"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><h3>Moderación</h3><p>Ocultar, marcar spoiler o borrar, desde la denuncia o directo.</p></div>
+<div class="card rise" style="--i:3"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><h3>Usuarios</h3><p>El admin puede suspender cuentas.</p></div>
+</div>
+<p class="note">Cada acción del admin queda guardada en un registro de moderación, y lo oculto se puede volver a mostrar.</p>
+<div class="foot"><p>Lab3 · Laboratorio 3 · Santiago Juri Nam</p><p class="pg"></p></div>
+<aside>Los usuarios denuncian contenido y el administrador decide qué hacer. También puede moderar directamente sin denuncia. Todo queda en la tabla ModerationLogs.</aside>
+</section>
+<section id="seguridad">
+<p class="eyebrow">Seguridad</p>
+<h2>Cómo se protege</h2>
+<div class="cards four">
+<div class="card rise" style="--i:1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><h3>Cuentas</h3><p>Contraseñas con hash (Identity) y bloqueo de 15 minutos tras 5 intentos fallidos.</p></div>
+<div class="card rise" style="--i:2"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><h3>Formularios</h3><p>Token anti-falsificación en cada envío y nada de HTML escrito por usuarios.</p></div>
+<div class="card rise" style="--i:3"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><h3>Base de datos</h3><p>No está expuesta a internet. phpMyAdmin solo en la red local y sin usuario root.</p></div>
+<div class="card rise" style="--i:4"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><h3>Claves</h3><p>Las API keys y contraseñas viven en el servidor, nunca en el repositorio.</p></div>
+</div>
+<div class="foot"><p>Lab3 · Laboratorio 3 · Santiago Juri Nam</p><p class="pg"></p></div>
+<aside>Las contraseñas las maneja ASP.NET Identity. Cada formulario tiene token anti-falsificación. La base y phpMyAdmin no se ven desde internet, y los secretos están solo en el servidor.</aside>
+</section>
+<section id="cierre" class="gold cover">
+<h1>Gracias</h1>
+<div class="links">
+<p>lab3.juriserver.website</p>
+<p>github.com/Jurl1/Laboratorio3</p>
+</div>
+<div class="spacer"></div>
+<p class="sign">Santiago Juri Nam · Laboratorio 3</p>
+<aside>Para la demo: registrar un usuario, buscar una película, puntuarla, marcar episodios de una serie y mostrar la base en phpMyAdmin.</aside>
+</section>
+</div>
+<div id="notes"></div>
+<div id="hint">← → navegar · F pantalla completa · N notas</div>
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const slides = [...stage.querySelectorAll(':scope > section')];
+  const notes = document.getElementById('notes');
+  slides.forEach((s, i) => s.querySelectorAll('.pg').forEach(p => p.textContent = i + 1));
+  let cur = 0;
+
+  function fit() {
+    const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `scale(${k}) translate(-50%, -50%)`;
+  }
+  function show(i) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((s, j) => s.classList.toggle('active', j === cur));
+    const a = slides[cur].querySelector('aside');
+    notes.textContent = `${cur + 1}/${slides.length} · ` + (a ? a.textContent : '');
+    history.replaceState(null, '', '#' + (cur + 1));
+  }
+
+  addEventListener('resize', fit);
+  addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const k = e.key;
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { show(cur + 1); e.preventDefault(); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { show(cur - 1); e.preventDefault(); }
+    else if (k === 'Home') show(0);
+    else if (k === 'End') show(slides.length - 1);
+    else if (k === 'f' || k === 'F') {
+      document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    }
+    else if (k === 'n' || k === 'N') document.body.classList.toggle('show-notes');
+  });
+  addEventListener('click', e => show(cur + (e.clientX < innerWidth / 3 ? -1 : 1)));
+
+  let t;
+  addEventListener('mousemove', () => {
+    document.body.classList.add('idle-off');
+    clearTimeout(t); t = setTimeout(() => document.body.classList.remove('idle-off'), 1500);
+  });
+
+  fit();
+  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+})();
+</script>
+</body>
+</html>

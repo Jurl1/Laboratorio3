@@ -1,0 +1,16 @@
+@model FavoriteButton
+@* Corazón de favorito (PLAN-3). Sin JS es un formulario normal; con JS se manda por fetch sin recargar. *@
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <form method="post" action="@Model.Action" class="d-inline" data-favorite-form asp-antiforgery="true">
+        <button type="submit" class="btn @(Model.IsFavorite ? "btn-danger" : "btn-outline-danger")" aria-pressed="@(Model.IsFavorite ? "true" : "false")" data-favorite-button
+                title="Los favoritos son públicos y generan novedades en tu actividad">
+            <span aria-hidden="true" data-favorite-icon>@(Model.IsFavorite ? "♥" : "♡")</span>
+            <span data-favorite-label>@(Model.IsFavorite ? "En favoritos" : "Favorito")</span>
+        </button>
+    </form>
+}
+else
+{
+    <a class="btn btn-outline-danger" href="/cuenta/login?returnUrl=@Uri.EscapeDataString(Model.ReturnUrl)"><span aria-hidden="true">♡</span> Favorito</a>
+}

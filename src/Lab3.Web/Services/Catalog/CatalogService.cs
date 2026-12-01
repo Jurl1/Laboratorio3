@@ -32,6 +32,10 @@ public interface ICatalogService
 
     /// <summary>Persona con biografía (respaldo en inglés) y filmografía (cache 7 días). Null si no existe.</summary>
     Task<PersonDetail?> GetPersonAsync(int id, CancellationToken ct = default);
+    /// <summary>Crea o actualiza la fila local de la persona (cada 7 días). Null si no existe en TMDB (PLAN-3 fase 20).</summary>
+    Task<Person?> EnsurePersonAsync(int tmdbId, CancellationToken ct = default);
+    /// <summary>El actor o actriz que mejor coincide con el nombre (cache 1 h). Null si TMDB no tiene un actor con ese nombre.</summary>
+    Task<PersonCard?> FindActorAsync(string name, CancellationToken ct = default);
     /// <summary>Reparto y equipo completos de un título (cache 24 h).</summary>
     Task<FullCredits?> GetFullCreditsAsync(TmdbType type, int id, CancellationToken ct = default);
     Task<(List<PersonCard> People, int TotalPages)> GetPopularPeopleAsync(int page, CancellationToken ct = default);
@@ -53,6 +57,7 @@ public sealed class CatalogService(
     private static readonly TimeSpan HomeTtl = TimeSpan.FromHours(6);
     private static readonly TimeSpan DetailTtl = TimeSpan.FromHours(24);
     private static readonly TimeSpan SearchTtl = TimeSpan.FromHours(1);
+    private static readonly TimeSpan PersonTtl = TimeSpan.FromDays(7);
     private const int CardsPerRow = 18;
 
     private readonly TmdbOptions _opt = options.Value;
@@ -118,7 +123,16 @@ public sealed class CatalogService(
     {
         var title = await db.Titles.FirstOrDefaultAsync(t => t.TmdbType == d.Type && t.TmdbId == d.TmdbId, ct);
         if (title is not null && title.LastSyncedAt > Now - DetailTtl)
+        {
+            // La saga se empezó a guardar después (PLAN-3): se completa sin esperar a la próxima sincronización.
+            if (title.CollectionId != d.Facts?.Collection?.Id)
+            {
+                title.CollectionId = d.Facts?.Collection?.Id;
+                title.CollectionName = d.Facts?.Collection is { } saga ? Truncate(saga.Name, 200) : null;
+                await db.SaveChangesAsync(ct);
+            }
             return title;
+        }
 
         if (title is null)
         {
@@ -138,6 +152,8 @@ public sealed class CatalogService(
         title.ImdbId = d.ImdbId;
         title.TrailerYoutubeKey = d.TrailerKey;
         title.IsAnime = d.IsAnime;
+        title.CollectionId = d.Facts?.Collection?.Id;
+        title.CollectionName = d.Facts?.Collection is { } col ? Truncate(col.Name, 200) : null;
         title.LastSyncedAt = Now;
 
         try
@@ -207,7 +223,7 @@ public sealed class CatalogService(
 
     public async Task<PersonDetail?> GetPersonAsync(int id, CancellationToken ct = default)
     {
-        var holder = await cache.GetOrCreateAsync($"tmdb:v1:person:{id}:{_opt.Language}", TimeSpan.FromDays(7), async c =>
+        var holder = await cache.GetOrCreateAsync($"tmdb:v1:person:{id}:{_opt.Language}", PersonTtl, async c =>
         {
             var p = await tmdb.GetPersonAsync(id, null, c);
             if (p is null) return new PersonHolder(null);
@@ -216,6 +232,53 @@ public sealed class CatalogService(
             return new PersonHolder(PeopleMapper.ToPerson(p, en));
         }, ct);
         return holder.Person;
+    }
+
+    public async Task<Person?> EnsurePersonAsync(int tmdbId, CancellationToken ct = default)
+    {
+        var person = await db.People.FirstOrDefaultAsync(p => p.TmdbId == tmdbId, ct);
+        if (person is not null && person.LastSyncedAt > Now - PersonTtl)
+            return person;
+
+        var detail = await GetPersonAsync(tmdbId, ct);
+        if (detail is null) return person;
+
+        if (person is null)
+        {
+            person = new Person { TmdbId = tmdbId };
+            db.People.Add(person);
+        }
+        person.Name = Truncate(detail.Name, 200);
+        person.ProfilePath = detail.ProfilePath;
+        person.KnownForDepartment = detail.Department is null ? null : Truncate(detail.Department, 50);
+        person.LastSyncedAt = Now;
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            // Otro request creó la misma persona en paralelo (índice único): usar esa.
+            db.ChangeTracker.Clear();
+            person = await db.People.FirstAsync(p => p.TmdbId == tmdbId, ct);
+        }
+        return person;
+    }
+
+    public async Task<PersonCard?> FindActorAsync(string name, CancellationToken ct = default)
+    {
+        name = name.Trim();
+        if (name.Length is 0 or > 100) return null;
+        var key = $"tmdb:v1:search:actor:{_opt.Language}:{ApiCache.Hash(name.ToLowerInvariant())}";
+        var holder = await cache.GetOrCreateAsync(key, SearchTtl, async c =>
+        {
+            var res = await tmdb.SearchPeopleAsync(name, c);
+            // Solo actores: un nombre que en TMDB es de un director (o de nadie) no sirve.
+            var actor = res.Results.FirstOrDefault(p => p.KnownForDepartment == "Acting");
+            return new ActorHolder(actor is null ? null : PeopleMapper.ToCard(actor));
+        }, ct);
+        return holder.Actor;
     }
 
     public async Task<FullCredits?> GetFullCreditsAsync(TmdbType type, int id, CancellationToken ct = default)
@@ -362,4 +425,5 @@ public sealed class CatalogService(
     private sealed record GalleryHolder(Gallery? Gallery);
     private sealed record FullCreditsHolder(FullCredits? Credits);
     private sealed record PeoplePage(List<PersonCard> People, int TotalPages);
+    private sealed record ActorHolder(PersonCard? Actor);
 }

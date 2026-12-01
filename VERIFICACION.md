@@ -133,6 +133,25 @@ Con las **dos cuentas**:
 - [ ] 7.9 Moderación directa, sin denuncia: con `admin`, en cualquier review ajena aparece **🛡 Moderar** (Ocultar / Marcar con spoilers / Borrar). Probá "Marcar con spoilers" y después "Ocultar": la review desaparece y en **Registro** figura "Moderación directa" con un botón **Volver a mostrar**.
 - [ ] 7.10 En una lista pública ajena también aparece **🛡 Moderar**, y en los comentarios de una review, **Ocultar** y **Borrar**. Con una cuenta común no se ve nada de esto.
 
+## 7b. Favoritos y novedades (PLAN-3, fases 19 a 21)
+
+- [ ] 7b.1 En la ficha de *Matrix* tocá **♡ Favorito**: pasa a **♥ En favoritos** sin recargar. Repetí con una serie y con un anime.
+- [ ] 7b.2 Perfil → **♥ Favoritos →**: pestañas Películas, Series y Anime con lo que marcaste. Abrilo sin sesión (ventana privada): se ve igual, porque son públicos.
+- [ ] 7b.3 Entrá a `/persona/6384` (Keanu Reeves) → **♡ Favorito**. Aparece en la pestaña **Actores**.
+- [ ] 7b.4 `/actividad` → filtro **Mis favoritos**: si la saga o el actor tienen películas por estrenarse (o estrenadas hace menos de 60 días), aparece una tarjeta "♥ Novedad de tus favoritos" con la fecha y el motivo ("Nueva entrega de la saga…" o "Con … como …"). Si no hay ninguna, probá con un actor que tenga una película anunciada.
+- [ ] 7b.5 En phpMyAdmin: tablas `FavoriteTitles`, `People`, `FavoritePeople` y `RelatedReleases` con filas; en `Titles`, la columna `CollectionId` llena para las películas de una saga.
+- [ ] 7b.6 Logs de la app ~10 minutos después de arrancar: `Novedades de favoritos: N revisados, M nuevas`.
+- [ ] 7b.7 Cuenta → **Exportar mis datos**: el zip trae `favoritos_titulos.csv` y `favoritos_actores.csv`.
+
+## 7c. Buscar actor por foto (PLAN-3, fase 22, necesita `Gemini__ApiKey`)
+
+- [ ] 7c.1 Sin la key: `/personas` no muestra el botón "📷 Buscar actor por foto" y `/personas/buscar-por-foto` dice que no está disponible.
+- [ ] 7c.2 Con la key en `deploy/.env` y `up -d`: aparece el botón. Subí una foto de un actor muy conocido: muestra **Lo más probable** con su foto de TMDB, la confianza y "También podría ser".
+- [ ] 7c.3 Subí una foto sin personas (un paisaje): aparece "Gemini no pudo detectar un actor famoso. Probá con otra foto."
+- [ ] 7c.4 Subí un archivo que no es imagen renombrado a `.jpg`: "La foto tiene que ser JPG, PNG o WebP." (Gemini no se llama).
+- [ ] 7c.5 Repetí la misma foto: el resultado sale al instante (cache) y el contador "Usaste N de 20" sube igual.
+- [ ] 7c.6 En phpMyAdmin, tabla `PhotoSearches`: solo hash, fecha y actor; ninguna imagen.
+
 ## 8. Experiencia de uso (fase 18)
 
 - [ ] 8.1 Escribí `matr` en el buscador de arriba: aparecen sugerencias con póster. Las flechas ↑↓ y Enter funcionan.

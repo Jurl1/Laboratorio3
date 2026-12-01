@@ -38,6 +38,15 @@ Likes, bookmarks y puntajes rápidos se guardan con `fetch` (`POST /api/reviews/
 | Moderación: denuncias, ocultar o borrar contenido, suspender cuentas | `/reportar`, `/admin` |
 | Autocompletado del buscador, recomendaciones personales y tema claro u oscuro | toda la web |
 
+### Favoritos y búsqueda por foto ([`PLAN-3.md`](PLAN-3.md), fases 19 a 22)
+
+| Funcionalidad | Ruta |
+|---|---|
+| Favoritear películas, series y anime (♥ en la ficha). Públicos en el perfil | `/usuario/{u}/favoritos` |
+| Favoritear actores (♥ en su página) | `/persona/{id}`, `/usuario/{u}/favoritos?ver=actores` |
+| Novedades de favoritos en la actividad: otras entregas de la saga de una película favorita y películas nuevas de un actor favorito. Se revisan al favoritear y una vez por día | `/actividad?ver=favoritos` |
+| Buscar un actor por foto con Gemini. Siempre muestra el más probable; cada nombre se confirma en TMDB y la foto no se guarda | `/personas/buscar-por-foto` |
+
 ## Stack
 
 - ASP.NET Core MVC (.NET 10), Razor, Bootstrap 5 y JS mínimo.
@@ -46,6 +55,7 @@ Likes, bookmarks y puntajes rápidos se guardan con `fetch` (`POST /api/reviews/
 - ASP.NET Core Identity para los usuarios (hash PBKDF2, bloqueo tras 5 intentos fallidos).
 - TMDB como única fuente del catálogo, incluido el anime (género 16 + keyword 210024 u origen JP).
 - YouTube: trailers embebidos con `youtube-nocookie.com`. La pestaña "Videos" usa la Data API v3 con 7 días de cache.
+- Google Gemini (API de `generateContent`) solo para la búsqueda de actor por foto: sugiere nombres que se confirman en TMDB.
 - Docker Compose en un LXC de Proxmox, publicado con Cloudflare Tunnel.
 
 ```
@@ -175,6 +185,7 @@ En `deploy/.env`, poné `Demo__Seed=true` y una `Demo__Password` (mínimo 8 cara
 - Cookies `HttpOnly`, `SameSite=Lax` y `Secure` sobre HTTPS.
 - Reviews en texto plano, escapadas por Razor. No se acepta HTML.
 - Headers: `Content-Security-Policy` (solo imágenes de TMDB y YouTube, iframes de `youtube-nocookie.com`, sin scripts inline), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` y `Permissions-Policy`.
+- Búsqueda por foto: solo con sesión, 5 por minuto y 20 por día por usuario (200 en todo el sitio). La foto se procesa en memoria y no se guarda; queda solo su hash SHA-256. La key de Gemini va en un header, nunca en la URL.
 - MySQL sin puertos publicados. Solo `cloudflared` sale a internet. phpMyAdmin escucha solo en `PMA_BIND` (LAN o `127.0.0.1`), pide la contraseña de MySQL y no deja entrar a `root`.
 
 ## Atribuciones
@@ -182,6 +193,7 @@ En `deploy/.env`, poné `Demo__Seed=true` y una `Demo__Password` (mínimo 8 cara
 - Datos de películas, series y anime: [TMDB](https://www.themoviedb.org/). *This product uses the TMDB API but is not endorsed or certified by TMDB.*
 - "Dónde ver": datos de [JustWatch](https://www.justwatch.com/) a través de TMDB.
 - Trailers y videos: YouTube.
+- Búsqueda de actor por foto: Google Gemini.
 - Links a IMDb por `imdb_id`. No se usan datos de IMDb.
 
 ## Baja

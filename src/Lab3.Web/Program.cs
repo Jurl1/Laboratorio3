@@ -8,6 +8,7 @@ using Lab3.Web.Data;
 using Lab3.Web.Infrastructure;
 using Lab3.Web.Services;
 using Lab3.Web.Services.Catalog;
+using Lab3.Web.Services.Gemini;
 using Lab3.Web.Services.Tmdb;
 using Lab3.Web.Services.YouTube;
 using Microsoft.AspNetCore.DataProtection;
@@ -100,6 +101,7 @@ builder.Services.AddControllersWithViews(o =>
 // 10 intentos por minuto por IP (la IP real llega por ForwardedHeaders).
 var authPerMinute = config.GetValue("RateLimit:AuthPerMinute", 10);
 var socialPerMinute = config.GetValue("RateLimit:SocialPerMinute", 20);
+var photoPerMinute = config.GetValue("RateLimit:PhotoPerMinute", 5);
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -107,6 +109,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(RateLimits.Social, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.User.UserId() ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = socialPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // Búsqueda por foto: 5 por minuto por usuario (además del tope diario en PhotoSearches).
+    o.AddPolicy(RateLimits.Photo, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.User.UserId() ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = photoPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.AddPolicy(RateLimits.Auth, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = authPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -124,6 +130,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 // ---------- APIs externas (las keys solo viven en el servidor) ----------
 builder.Services.Configure<TmdbOptions>(config.GetSection("Tmdb"));
 builder.Services.Configure<YouTubeOptions>(config.GetSection("YouTube"));
+builder.Services.Configure<GeminiOptions>(config.GetSection("Gemini"));
 builder.Services.Configure<SmtpOptions>(config.GetSection("Smtp"));
 
 builder.Services.AddHttpClient<ITmdbClient, TmdbClient>(c =>
@@ -135,6 +142,12 @@ builder.Services.AddHttpClient<IYouTubeClient, YouTubeClient>(c =>
 {
     c.BaseAddress = new Uri("https://www.googleapis.com/youtube/v3/");
     c.Timeout = TimeSpan.FromSeconds(10);
+});
+
+builder.Services.AddHttpClient<IGeminiClient, GeminiClient>(c =>
+{
+    c.BaseAddress = new Uri("https://generativelanguage.googleapis.com/v1beta/");
+    c.Timeout = TimeSpan.FromSeconds(20);
 });
 
 builder.Services.AddSingleton(TimeProvider.System);
@@ -152,6 +165,8 @@ builder.Services.AddSingleton<Avatars>();
 builder.Services.AddSingleton<ImportQueue>();
 builder.Services.AddHostedService<ImdbImportWorker>();
 builder.Services.AddHostedService<CacheCleanup>();
+builder.Services.AddScoped<FavoriteNews>();
+builder.Services.AddHostedService<FavoritesWatcher>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<MyRatings>();
 

@@ -4,11 +4,12 @@ using Lab3.Web.Models;
 using Lab3.Web.Services.Catalog;
 using Lab3.Web.Services.Tmdb;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Lab3.Web.Controllers;
 
 /// <summary>Actores, directores y equipo (PLAN-2 fase 12).</summary>
-public class PeopleController(ICatalogService catalog) : Controller
+public class PeopleController(ICatalogService catalog, AppDbContext db) : Controller
 {
     [HttpGet("/persona/{id:int}")]
     public async Task<IActionResult> Person(int id, CancellationToken ct)
@@ -16,7 +17,10 @@ public class PeopleController(ICatalogService catalog) : Controller
         try
         {
             var person = await catalog.GetPersonAsync(id, ct);
-            return person is null ? NotFound() : View(person);
+            if (person is null) return NotFound();
+            var me = User.UserId();
+            ViewData["IsFavorite"] = me is not null && await db.FavoritePeople.AnyAsync(f => f.UserId == me && f.Person.TmdbId == id, ct);
+            return View(person);
         }
         catch (CatalogUnavailableException ex)
         {

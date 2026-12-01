@@ -98,6 +98,7 @@ public class TitlesController(
                 .ToDictionaryAsync(x => x.Season, x => x.Count, ct),
             YouTubeEnabled = youtube.IsConfigured,
             IsReleased = Release.IsReleased(detail.ReleaseDate, Display.Today(clock)),
+            IsFavorite = me is not null && await db.FavoriteTitles.AnyAsync(f => f.UserId == me && f.TitleId == title.Id, ct),
         });
     }
 

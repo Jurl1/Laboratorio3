@@ -42,6 +42,9 @@ public class Title
     public string? TrailerYoutubeKey { get; set; }
     /// <summary>Duración (películas) o duración de episodio (series), para las estadísticas.</summary>
     public int? RuntimeMinutes { get; set; }
+    /// <summary>Saga de TMDB (belongs_to_collection). Solo películas. Sirve para detectar secuelas (PLAN-3 fase 21).</summary>
+    public int? CollectionId { get; set; }
+    public string? CollectionName { get; set; }
     public DateTime LastSyncedAt { get; set; }
 
     public List<Review> Reviews { get; set; } = [];
@@ -311,4 +314,87 @@ public class EpisodeWatch
     public int EpisodeId { get; set; }
     public Episode Episode { get; set; } = null!;
     public DateTime WatchedAt { get; set; } = DateTime.UtcNow;
+}
+
+// ---------- Favoritos (PLAN-3 fases 19 a 21) ----------
+
+/// <summary>Película, serie o anime favorito de un usuario. PK (UserId, TitleId).</summary>
+public class FavoriteTitle
+{
+    public string UserId { get; set; } = "";
+    public ApplicationUser User { get; set; } = null!;
+    public int TitleId { get; set; }
+    public Title Title { get; set; } = null!;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>
+/// Persona de TMDB guardada en la base (PLAN-3 fase 20). Solo lo mínimo para listar y relacionar:
+/// la biografía y la filmografía siguen saliendo del cache de TMDB.
+/// </summary>
+public class Person
+{
+    public int Id { get; set; }
+    public int TmdbId { get; set; }
+    public string Name { get; set; } = "";
+    public string? ProfilePath { get; set; }
+    public string? KnownForDepartment { get; set; }
+    public DateTime LastSyncedAt { get; set; }
+}
+
+/// <summary>Actor favorito de un usuario. PK (UserId, PersonId).</summary>
+public class FavoritePerson
+{
+    public string UserId { get; set; } = "";
+    public ApplicationUser User { get; set; } = null!;
+    public int PersonId { get; set; }
+    public Person Person { get; set; } = null!;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Por qué una película es novedad para quien tiene favoritos (PLAN-3 fase 21).</summary>
+public enum ReleaseReason
+{
+    /// <summary>Otra entrega de la saga de una película favorita.</summary>
+    Saga = 0,
+    /// <summary>Película nueva de un actor favorito.</summary>
+    Actor = 1,
+}
+
+/// <summary>
+/// Novedad detectada en TMDB: "la saga X tiene una película nueva" o "el actor Z tiene una película nueva".
+/// Es global (no por usuario): el feed de cada uno se arma cruzando con sus favoritos.
+/// Únicos: (TitleId, CollectionId) y (TitleId, PersonId). Los NULL no chocan entre sí, así que cada
+/// tipo de novedad queda protegido por su índice sin índices filtrados (SQL portable).
+/// </summary>
+public class RelatedRelease
+{
+    public int Id { get; set; }
+    public int TitleId { get; set; }
+    public Title Title { get; set; } = null!;
+    public ReleaseReason Reason { get; set; }
+    public int? CollectionId { get; set; }
+    public string? CollectionName { get; set; }
+    public int? PersonId { get; set; }
+    public Person? Person { get; set; }
+    /// <summary>Papel del actor (solo Reason = Actor).</summary>
+    public string? Character { get; set; }
+    public DateTime DetectedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>
+/// Una búsqueda de actor por foto (PLAN-3 fase 22). La foto no se guarda nunca: solo su hash.
+/// Sirve para el tope diario y para ver el uso en phpMyAdmin.
+/// </summary>
+public class PhotoSearch
+{
+    public int Id { get; set; }
+    public string UserId { get; set; } = "";
+    public ApplicationUser User { get; set; } = null!;
+    /// <summary>SHA-256 de la imagen (hex, 64 caracteres).</summary>
+    public string ImageHash { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    /// <summary>El candidato más probable, si TMDB lo encontró.</summary>
+    public int? MatchedPersonId { get; set; }
+    public Person? MatchedPerson { get; set; }
 }

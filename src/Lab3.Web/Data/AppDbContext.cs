@@ -22,6 +22,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<ImportJob> ImportJobs => Set<ImportJob>();
     public DbSet<EpisodeWatch> EpisodeWatches => Set<EpisodeWatch>();
+    public DbSet<FavoriteTitle> FavoriteTitles => Set<FavoriteTitle>();
+    public DbSet<Person> People => Set<Person>();
+    public DbSet<FavoritePerson> FavoritePeople => Set<FavoritePerson>();
+    public DbSet<RelatedRelease> RelatedReleases => Set<RelatedRelease>();
+    public DbSet<PhotoSearch> PhotoSearches => Set<PhotoSearch>();
 
     /// <summary>
     /// Columna auxiliar de Reviews: EpisodeId o 0. MySQL no tiene índices filtrados y trata los NULL como distintos,
@@ -79,6 +84,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(t => t.PosterPath).HasMaxLength(200);
             e.Property(t => t.BackdropPath).HasMaxLength(200);
             e.Property(t => t.TrailerYoutubeKey).HasMaxLength(50);
+            e.Property(t => t.CollectionName).HasMaxLength(200);
+            e.HasIndex(t => t.CollectionId);
         });
 
         builder.Entity<Review>(e =>
@@ -210,6 +217,53 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasIndex(w => w.EpisodeId);
             e.HasOne(w => w.User).WithMany().HasForeignKey(w => w.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(w => w.Episode).WithMany().HasForeignKey(w => w.EpisodeId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<FavoriteTitle>(e =>
+        {
+            e.HasKey(f => new { f.UserId, f.TitleId });
+            e.HasIndex(f => f.TitleId);
+            e.HasOne(f => f.User).WithMany().HasForeignKey(f => f.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(f => f.Title).WithMany().HasForeignKey(f => f.TitleId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Person>(e =>
+        {
+            e.ToTable("People");
+            e.HasIndex(p => p.TmdbId).IsUnique();
+            e.Property(p => p.Name).HasMaxLength(200);
+            e.Property(p => p.ProfilePath).HasMaxLength(200);
+            e.Property(p => p.KnownForDepartment).HasMaxLength(50);
+        });
+
+        builder.Entity<FavoritePerson>(e =>
+        {
+            e.HasKey(f => new { f.UserId, f.PersonId });
+            e.HasIndex(f => f.PersonId);
+            e.HasOne(f => f.User).WithMany().HasForeignKey(f => f.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(f => f.Person).WithMany().HasForeignKey(f => f.PersonId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<RelatedRelease>(e =>
+        {
+            e.Property(r => r.CollectionName).HasMaxLength(200);
+            e.Property(r => r.Character).HasMaxLength(200);
+            e.HasIndex(r => new { r.TitleId, r.CollectionId }).IsUnique();
+            e.HasIndex(r => new { r.TitleId, r.PersonId }).IsUnique();
+            e.HasIndex(r => r.CollectionId);
+            e.HasIndex(r => r.PersonId);
+            e.HasIndex(r => r.DetectedAt);
+            e.HasOne(r => r.Title).WithMany().HasForeignKey(r => r.TitleId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(r => r.Person).WithMany().HasForeignKey(r => r.PersonId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<PhotoSearch>(e =>
+        {
+            e.Property(p => p.ImageHash).HasMaxLength(64);
+            e.HasIndex(p => new { p.UserId, p.CreatedAt });
+            e.HasIndex(p => p.CreatedAt);
+            e.HasOne(p => p.User).WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(p => p.MatchedPerson).WithMany().HasForeignKey(p => p.MatchedPersonId).OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<ApiCacheEntry>(e =>

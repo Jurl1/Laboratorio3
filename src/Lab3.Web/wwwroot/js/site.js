@@ -65,6 +65,38 @@
     });
   });
 
+  // ---------- Favoritos (PLAN-3): el form funciona sin JS; con JS se manda por fetch ----------
+  document.addEventListener("submit", async (e) => {
+    const form = e.target.closest("form[data-favorite-form]");
+    if (!form) return;
+    e.preventDefault();
+    const btn = form.querySelector("[data-favorite-button]");
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const res = await fetch(form.action, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "RequestVerificationToken": token, "Accept": "application/json" },
+      });
+      if (res.redirected && new URL(res.url).pathname.startsWith("/cuenta/login")) {
+        window.location.href = res.url;
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "No se pudo guardar el favorito. Probá de nuevo.");
+      btn.classList.toggle("btn-danger", data.favorito);
+      btn.classList.toggle("btn-outline-danger", !data.favorito);
+      btn.setAttribute("aria-pressed", String(data.favorito));
+      btn.querySelector("[data-favorite-icon]").textContent = data.favorito ? "♥" : "♡";
+      btn.querySelector("[data-favorite-label]").textContent = data.favorito ? "En favoritos" : "Favorito";
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   // ---------- Spoilers ----------
   document.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-spoiler-toggle]");

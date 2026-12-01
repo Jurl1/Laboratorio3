@@ -1,0 +1,60 @@
+@model ReleaseItem
+@{
+    var today = ViewData["Today"] is DateOnly t ? t : DateOnly.FromDateTime(DateTime.UtcNow);
+    var url = Display.TitleUrl(Model.Type, Model.TmdbId);
+    string when;
+    if (Model.ReleaseDate is not { } date) when = "Anunciada, sin fecha de estreno";
+    else if (date > today) when = $"Se estrena el {Display.LongDate(date)}";
+    else if (date == today) when = "Se estrena hoy";
+    else
+    {
+        var days = today.DayNumber - date.DayNumber;
+        when = days == 1 ? "Se estrenó ayer" : $"Se estrenó hace {days} días";
+    }
+    var statuses = Enum.GetValues<BookmarkStatus>();
+}
+@* Novedad de mis favoritos (PLAN-3 fase 21): secuela de una película favorita o película nueva de un actor favorito. *@
+<article class="feed-release card mb-3" data-feed-release>
+    <div class="card-body d-flex gap-3">
+        <a href="@url" class="flex-shrink-0 feed-release-poster">
+            @if (Display.Image(Model.PosterPath, "w154") is { } poster)
+            {
+                <img src="@poster" alt="Póster de @Model.Name" class="rounded" loading="lazy" />
+            }
+            else
+            {
+                <div class="poster rounded"><div class="poster-placeholder small">@Model.Name</div></div>
+            }
+        </a>
+        <div class="flex-grow-1 min-w-0">
+            <span class="badge text-bg-danger mb-1">♥ Novedad de tus favoritos</span>
+            <h2 class="h5 mb-1"><a class="link-body-emphasis text-decoration-none" href="@url">@Model.Name</a>@if (Model.Year is { } y) {<span class="text-body-secondary fw-normal"> (@y)</span>}</h2>
+            <p class="small mb-2 text-info-emphasis">@when</p>
+            <ul class="list-unstyled small mb-2">
+                @foreach (var r in Model.Reasons)
+                {
+                    <li>
+                        @if (r.Reason == ReleaseReason.Saga)
+                        {
+                            <span>Nueva entrega de la saga <strong>@r.Source</strong></span>
+                        }
+                        else
+                        {
+                            <span>Con <a href="/persona/@r.PersonTmdbId">@r.Source</a>@(r.Character is { } ch ? $" como {ch}" : "")</span>
+                        }
+                    </li>
+                }
+            </ul>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <select class="form-select form-select-sm w-auto" data-bookmark data-tipo="@Model.Type.Slug()" data-tmdb-id="@Model.TmdbId" aria-label="Watchlist de @Model.Name">
+                    <option value="" selected="@(Model.MyBookmark is null)">＋ Agregar a mi watchlist</option>
+                    @foreach (var s in statuses)
+                    {
+                        <option value="@s" selected="@(Model.MyBookmark == s)">@Display.StatusLabel(s)</option>
+                    }
+                </select>
+                <span class="small text-body-secondary" data-bookmark-feedback aria-live="polite"></span>
+            </div>
+        </div>
+    </div>
+</article>

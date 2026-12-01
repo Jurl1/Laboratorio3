@@ -65,28 +65,93 @@ public class SocialController(AppDbContext db, Notifier notifier, TimeProvider c
         });
     }
 
-    // ---------- Actividad de los que sigo ----------
+    // ---------- Actividad: los que sigo + novedades de mis favoritos (PLAN-3 fase 21) ----------
 
     [Authorize]
     [HttpGet("/actividad")]
-    public async Task<IActionResult> Feed(int pagina = 1, CancellationToken ct = default)
+    public async Task<IActionResult> Feed(string? ver, int pagina = 1, CancellationToken ct = default)
     {
         var me = User.UserId()!;
+        var filter = ver is "seguidos" or "favoritos" ? ver : "todo";
+
         var followed = db.UserFollows.Where(f => f.FollowerId == me).Select(f => f.FollowedId);
-        var query = db.Reviews.Where(r => followed.Contains(r.UserId));
-        var total = await query.CountAsync(ct);
+        var reviews = db.Reviews.Where(r => followed.Contains(r.UserId));
+        var reviewTotal = filter == "favoritos" ? 0 : await reviews.CountAsync(ct);
+        var releases = filter == "seguidos" ? [] : await FavoriteReleasesAsync(me, ct);
+
+        var total = reviewTotal + releases.Count;
         var pages = Math.Max(1, (int)Math.Ceiling(total / (double)FeedPageSize));
         pagina = Math.Clamp(pagina, 1, pages);
 
+        // Dos fuentes ordenadas por fecha: se piden las primeras página × 20 de cada una y se mezclan.
+        // Alcanza para el volumen de Lab3; si creciera, conviene una tabla de eventos.
+        var reviewItems = reviewTotal == 0 ? [] : await reviews.OrderByDescending(r => r.UpdatedAt)
+            .Take(pagina * FeedPageSize)
+            .ToItems(me).ToListAsync(ct);
+        var entries = reviewItems.Select(r => new FeedEntry(r.UpdatedAt, r, null))
+            .Concat(releases.Select(n => new FeedEntry(n.DetectedAt, null, n)))
+            .OrderByDescending(e => e.At)
+            .Skip((pagina - 1) * FeedPageSize).Take(FeedPageSize)
+            .ToList();
+
         return View(new FeedViewModel
         {
+            Filter = filter,
             Following = await db.UserFollows.CountAsync(f => f.FollowerId == me, ct),
-            Items = await query.OrderByDescending(r => r.UpdatedAt)
-                .Skip((pagina - 1) * FeedPageSize).Take(FeedPageSize)
-                .ToItems(me).ToListAsync(ct),
+            Favorites = await db.FavoriteTitles.CountAsync(f => f.UserId == me, ct) + await db.FavoritePeople.CountAsync(f => f.UserId == me, ct),
+            Entries = entries,
+            Today = Display.Today(clock),
             Page = pagina,
             TotalPages = pages,
         });
+    }
+
+    /// <summary>
+    /// Novedades de mis favoritos: otras entregas de las sagas de mis películas favoritas y películas nuevas
+    /// de mis actores favoritos, estrenadas hace menos de 60 días o por estrenarse. Una tarjeta por película
+    /// aunque llegue por la saga y por un actor. No se muestran mis propios favoritos.
+    /// </summary>
+    private async Task<List<ReleaseItem>> FavoriteReleasesAsync(string me, CancellationToken ct)
+    {
+        var cutoff = Display.Today(clock).AddDays(-FavoriteNews.WindowDays);
+        var myTitles = db.FavoriteTitles.Where(f => f.UserId == me).Select(f => f.TitleId);
+        var myCollections = db.FavoriteTitles.Where(f => f.UserId == me && f.Title.CollectionId != null).Select(f => f.Title.CollectionId);
+        var myPeople = db.FavoritePeople.Where(f => f.UserId == me).Select(f => (int?)f.PersonId);
+
+        var rows = await db.RelatedReleases
+            .Where(r => (r.CollectionId != null && myCollections.Contains(r.CollectionId))
+                        || (r.PersonId != null && myPeople.Contains(r.PersonId)))
+            .Where(r => !myTitles.Contains(r.TitleId))
+            .Where(r => r.Title.ReleaseDate == null || r.Title.ReleaseDate >= cutoff)
+            .Select(r => new
+            {
+                r.TitleId,
+                r.Title.TmdbId,
+                r.Title.Name,
+                r.Title.Year,
+                r.Title.PosterPath,
+                r.Title.IsAnime,
+                r.Title.ReleaseDate,
+                r.Reason,
+                r.CollectionName,
+                PersonName = r.Person != null ? r.Person.Name : null,
+                PersonTmdbId = r.Person != null ? (int?)r.Person.TmdbId : null,
+                r.Character,
+                r.DetectedAt,
+                MyBookmark = db.Bookmarks.Where(b => b.UserId == me && b.TitleId == r.TitleId).Select(b => (BookmarkStatus?)b.Status).FirstOrDefault(),
+            })
+            .ToListAsync(ct);
+
+        return rows.GroupBy(r => r.TitleId).Select(g =>
+        {
+            var first = g.First();
+            return new ReleaseItem(TmdbType.Movie, first.TmdbId, first.Name, first.Year, first.PosterPath, first.IsAnime, first.ReleaseDate,
+                g.OrderBy(x => x.Reason)
+                    .Select(x => new ReleaseReasonItem(x.Reason, x.Reason == ReleaseReason.Saga ? x.CollectionName : x.PersonName, x.PersonTmdbId, x.Character))
+                    .ToList(),
+                g.Max(x => x.DetectedAt),
+                first.MyBookmark);
+        }).ToList();
     }
 
     // ---------- Review con sus comentarios ----------

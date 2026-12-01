@@ -438,6 +438,8 @@ public sealed class FakeGemini : IGeminiClient
     public int Calls { get; private set; }
     public string? LastMimeType { get; private set; }
     public bool Unavailable { get; set; }
+    /// <summary>Como un 503 de Google: modelo saturado.</summary>
+    public bool Overloaded { get; set; }
     public ActorGuess Next { get; set; } = new([new ActorCandidate("Keanu Reeves", 0.92)]);
 
     public Task<ActorGuess> IdentifyActorAsync(byte[] image, string mimeType, CancellationToken ct = default)
@@ -445,6 +447,7 @@ public sealed class FakeGemini : IGeminiClient
         Calls++;
         LastMimeType = mimeType;
         if (Unavailable) throw new GeminiUnavailableException("Gemini: se terminó la cuota.");
+        if (Overloaded) throw new GeminiUnavailableException("503 UNAVAILABLE: The model is overloaded.", status: 503);
         return Task.FromResult(Next);
     }
 }

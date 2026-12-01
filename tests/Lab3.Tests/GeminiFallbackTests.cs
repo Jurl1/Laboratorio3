@@ -27,7 +27,7 @@ public class GeminiFallbackTests
     {
         var handler = new SequenceHandler(responses);
         var http = new HttpClient(handler) { BaseAddress = new Uri("https://generativelanguage.googleapis.com/v1beta/") };
-        var opt = Options.Create(new GeminiOptions { ApiKey = "clave", Model = "modelo-viejo", FallbackModels = "modelo-nuevo, otro-modelo" });
+        var opt = Options.Create(new GeminiOptions { ApiKey = "clave", Model = "modelo-viejo", FallbackModels = "modelo-nuevo, otro-modelo", RetryDelaySeconds = 0 });
         return (new GeminiClient(http, opt, NullLogger<GeminiClient>.Instance), handler);
     }
 
@@ -87,6 +87,43 @@ public class GeminiFallbackTests
         var ex = await Assert.ThrowsAsync<GeminiUnavailableException>(() => client.IdentifyActorAsync(Jpeg, "image/jpeg"));
         Assert.Single(handler.Requests);
         Assert.StartsWith("se terminó la cuota", ex.Message);
+    }
+
+    private const string Overloaded = """{ "error": { "code": 503, "message": "The model is overloaded. Please try again later.", "status": "UNAVAILABLE" } }""";
+
+    [Fact]
+    public async Task Si_esta_saturado_reintenta_el_mismo_modelo()
+    {
+        var (client, handler) = Create(
+            (HttpStatusCode.ServiceUnavailable, Overloaded),
+            (HttpStatusCode.OK, Ok("""{"candidatos":[{"nombre":"Keanu Reeves","confianza":0.9}]}""")));
+
+        Assert.Equal("Keanu Reeves", (await client.IdentifyActorAsync(Jpeg, "image/jpeg")).Candidates.Single().Name);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.All(handler.Requests, r => Assert.Contains("modelo-viejo", r.Url));
+    }
+
+    [Fact]
+    public async Task Si_sigue_saturado_prueba_otro_modelo()
+    {
+        var (client, handler) = Create(
+            (HttpStatusCode.ServiceUnavailable, Overloaded),
+            (HttpStatusCode.ServiceUnavailable, Overloaded),
+            (HttpStatusCode.OK, Ok("""{"candidatos":[{"nombre":"Keanu Reeves","confianza":0.9}]}""")));
+
+        Assert.Equal("Keanu Reeves", (await client.IdentifyActorAsync(Jpeg, "image/jpeg")).Candidates.Single().Name);
+        Assert.Contains("modelo-nuevo", handler.Requests[2].Url);
+    }
+
+    [Fact]
+    public async Task Si_todos_estan_saturados_lo_dice()
+    {
+        var (client, handler) = Create((HttpStatusCode.ServiceUnavailable, Overloaded));
+
+        var ex = await Assert.ThrowsAsync<GeminiUnavailableException>(() => client.IdentifyActorAsync(Jpeg, "image/jpeg"));
+        Assert.True(ex.Overloaded);
+        Assert.Equal(6, handler.Requests.Count); // 3 modelos × (pedido + reintento)
+        Assert.Equal("503 UNAVAILABLE: The model is overloaded. Please try again later.", ex.Message);
     }
 
     [Fact]

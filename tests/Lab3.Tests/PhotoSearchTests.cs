@@ -121,6 +121,18 @@ public class PhotoSearchTests
     }
 
     [Fact]
+    public async Task Si_Gemini_esta_saturado_lo_explica()
+    {
+        var (app, ana) = await StartAsync();
+        using var _ = app;
+        app.Gemini.Overloaded = true;
+
+        var html = await UploadAsync(ana, Jpeg());
+        Assert.Contains("Gemini está saturado en este momento (es del lado de Google). Probá de nuevo en un minuto.", html);
+        Assert.Equal(0, app.WithDb(db => db.PhotoSearches.Count()));
+    }
+
+    [Fact]
     public async Task Valida_el_contenido_real_y_el_tamano_de_la_foto()
     {
         var (app, ana) = await StartAsync();

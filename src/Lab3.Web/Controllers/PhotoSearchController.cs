@@ -33,6 +33,7 @@ public class PhotoSearchController(
     public const long MaxBytes = 4 * 1024 * 1024;
     public const string NotFoundMessage = "Gemini no pudo detectar un actor famoso. Probá con otra foto.";
     public const string UnavailableMessage = "La búsqueda por foto no está disponible ahora. Probá más tarde.";
+    public const string OverloadedMessage = "Gemini está saturado en este momento (es del lado de Google). Probá de nuevo en un minuto.";
     /// <summary>La misma foto no vuelve a gastar cuota de Gemini.</summary>
     private static readonly TimeSpan CacheTtl = TimeSpan.FromDays(30);
 
@@ -115,7 +116,7 @@ public class PhotoSearchController(
             logger.LogWarning("Gemini no disponible: {Message}", ex.Message);
             // El motivo real (key inválida, modelo inexistente, sin cuota…) solo lo ve el admin.
             if (User.IsInRole(Roles.Admin)) model.ErrorDetail = ex.Message;
-            return WithError(model, UnavailableMessage);
+            return WithError(model, ex.Overloaded ? OverloadedMessage : UnavailableMessage);
         }
         if (guess.BlockReason is not null) logger.LogInformation("Gemini no devolvió candidatos: {Reason}", guess.BlockReason);
 

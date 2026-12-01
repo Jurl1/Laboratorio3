@@ -15,8 +15,10 @@ public sealed class GeminiOptions
     public string? ApiKey { get; set; }
     /// <summary>Modelo Flash con visión. Confirmar el vigente en la documentación de Google: cambian seguido.</summary>
     public string Model { get; set; } = "gemini-3.5-flash-lite";
-    /// <summary>Se prueban en orden si Google dice que el modelo no existe (404). Separados por coma.</summary>
+    /// <summary>Se prueban en orden si el modelo no existe (404) o está saturado (503). Separados por coma.</summary>
     public string FallbackModels { get; set; } = "gemini-3.8-flash,gemini-3.6-flash";
+    /// <summary>Espera antes de reintentar cuando Google responde 503 (modelo saturado).</summary>
+    public double RetryDelaySeconds { get; set; } = 1.5;
     /// <summary>Búsquedas por usuario en 24 h.</summary>
     public int DailyPerUser { get; set; } = 20;
     /// <summary>Búsquedas de todo el sitio en 24 h (cuida la cuota gratuita).</summary>
@@ -34,8 +36,13 @@ public interface IGeminiClient
     Task<ActorGuess> IdentifyActorAsync(byte[] image, string mimeType, CancellationToken ct = default);
 }
 
-/// <summary>Gemini no responde, sin cuota o mal configurado. No es culpa de la foto.</summary>
-public sealed class GeminiUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+/// <summary>Gemini no responde, sin cuota o mal configurado. No es culpa de la foto. Status: el HTTP de Google, si hubo respuesta.</summary>
+public sealed class GeminiUnavailableException(string message, Exception? inner = null, int? status = null) : Exception(message, inner)
+{
+    public int? Status { get; } = status;
+    /// <summary>500/503: saturado del lado de Google; conviene probar en un rato.</summary>
+    public bool Overloaded => Status is 500 or 502 or 503 or 504;
+}
 
 public sealed class GeminiClient(HttpClient http, IOptions<GeminiOptions> options, ILogger<GeminiClient> logger) : IGeminiClient
 {
@@ -67,9 +74,18 @@ public sealed class GeminiClient(HttpClient http, IOptions<GeminiOptions> option
             .ToList();
 
         string? lastError = null;
+        int? lastStatus = null;
         foreach (var model in models)
         {
             var (status, json) = await PostAsync(model, BuildBody(image, mimeType, withSchema: true), ct);
+
+            // 500/503: el modelo está saturado del lado de Google ("try again later"). Un reintento corto.
+            if (IsOverloaded(status))
+            {
+                logger.LogWarning("Gemini ({Model}) saturado ({Status}). Reintento en {Delay} s.", model, status, _opt.RetryDelaySeconds);
+                if (_opt.RetryDelaySeconds > 0) await Task.Delay(TimeSpan.FromSeconds(_opt.RetryDelaySeconds), ct);
+                (status, json) = await PostAsync(model, BuildBody(image, mimeType, withSchema: true), ct);
+            }
             if (status is >= 200 and < 300) return Parse(json, logger);
 
             // 400 que no es de la key: puede que el modelo no acepte el esquema de respuesta. Se reintenta sin él.
@@ -81,12 +97,16 @@ public sealed class GeminiClient(HttpClient http, IOptions<GeminiOptions> option
             }
 
             lastError = Describe(status, json);
+            lastStatus = status;
             logger.LogWarning("Gemini ({Model}) respondió {Error}", model, lastError);
-            if (status != 404) break; // Solo un modelo inexistente justifica probar otro.
+            // Modelo inexistente o saturado: se prueba el siguiente. Key mal, sin cuota u otro error: no tiene sentido.
+            if (status != 404 && !IsOverloaded(status)) break;
         }
 
-        throw new GeminiUnavailableException(lastError ?? "Gemini no respondió.");
+        throw new GeminiUnavailableException(lastError ?? "Gemini no respondió.", status: lastStatus);
     }
+
+    private static bool IsOverloaded(int status) => status is 500 or 502 or 503 or 504;
 
     private async Task<(int Status, string Json)> PostAsync(string model, object body, CancellationToken ct)
     {

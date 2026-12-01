@@ -26,7 +26,7 @@ public class GeminiClientTests
     {
         var handler = new StubHandler(status, json);
         var http = new HttpClient(handler) { BaseAddress = new Uri("https://generativelanguage.googleapis.com/v1beta/") };
-        var opt = Options.Create(new GeminiOptions { ApiKey = key, Model = "gemini-3.5-flash-lite" });
+        var opt = Options.Create(new GeminiOptions { ApiKey = key, Model = "gemini-3.5-flash-lite", RetryDelaySeconds = 0 });
         return (new GeminiClient(http, opt, NullLogger<GeminiClient>.Instance), handler);
     }
 

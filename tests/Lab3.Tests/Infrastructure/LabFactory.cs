@@ -32,6 +32,7 @@ public sealed class LabFactory : WebApplicationFactory<Program>
     public string AvatarDir { get; } = Path.Combine(Path.GetTempPath(), "lab3-tests-" + Guid.NewGuid().ToString("N"));
     public FakeYouTube YouTube { get; } = new();
     public FakeGemini Gemini { get; } = new();
+    public FakeRemoteImages RemoteImages { get; } = new();
 
     public LabFactory()
     {
@@ -63,6 +64,8 @@ public sealed class LabFactory : WebApplicationFactory<Program>
             services.AddSingleton<IYouTubeClient>(YouTube);
             services.RemoveAll<Lab3.Web.Services.Gemini.IGeminiClient>();
             services.AddSingleton<Lab3.Web.Services.Gemini.IGeminiClient>(Gemini);
+            services.RemoveAll<Lab3.Web.Services.IRemoteImageFetcher>();
+            services.AddSingleton<Lab3.Web.Services.IRemoteImageFetcher>(RemoteImages);
 
             // El worker de importación usa la misma conexión SQLite en paralelo (no es thread-safe):
             // en los tests se procesa a mano con ImdbImportWorker.ProcessAsync.

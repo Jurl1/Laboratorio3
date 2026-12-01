@@ -448,3 +448,21 @@ public sealed class FakeGemini : IGeminiClient
         return Task.FromResult(Next);
     }
 }
+
+/// <summary>Descargas de imágenes por URL falsas: solo responden las URLs que cargue el test.</summary>
+public sealed class FakeRemoteImages : Lab3.Web.Services.IRemoteImageFetcher
+{
+    public Dictionary<string, byte[]> Images { get; } = [];
+    public List<string> Requested { get; } = [];
+
+    public Task<byte[]> FetchAsync(string url, long maxBytes, CancellationToken ct = default)
+    {
+        Requested.Add(url);
+        Lab3.Web.Services.RemoteImageFetcher.Validate(url);
+        if (!Images.TryGetValue(url, out var bytes))
+            throw new Lab3.Web.Services.RemoteImageException(Lab3.Web.Services.RemoteImageFetcher.DownloadError);
+        if (bytes.Length > maxBytes)
+            throw new Lab3.Web.Services.RemoteImageException("La imagen de esa URL pesa más de 4 MB.");
+        return Task.FromResult(bytes);
+    }
+}

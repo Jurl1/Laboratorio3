@@ -1,16 +1,9 @@
 @model PeoplePageViewModel
-@inject Lab3.Web.Services.Gemini.IGeminiClient Gemini
 @{
     ViewData["Title"] = "Personas populares";
 }
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
-    <h1 class="h3 mb-0">Personas populares</h1>
-    @if (Gemini.IsConfigured)
-    {
-        <a class="btn btn-outline-warning" href="/personas/buscar-por-foto">📷 Buscar actor por foto</a>
-    }
-</div>
+<h1 class="h3 mb-4">Personas populares</h1>
 
 <div class="card-grid">
     @foreach (var p in Model.People)

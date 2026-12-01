@@ -150,6 +150,13 @@ builder.Services.AddHttpClient<IGeminiClient, GeminiClient>(c =>
     c.Timeout = TimeSpan.FromSeconds(20);
 });
 
+// Imágenes por URL (búsqueda por foto): solo IPs públicas, puertos 80/443, 10 s y 4 MB como máximo.
+builder.Services.AddHttpClient<IRemoteImageFetcher, RemoteImageFetcher>(c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(10);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("Lab3/1.0 (busqueda de actor por foto)");
+}).ConfigurePrimaryHttpMessageHandler(RemoteImageFetcher.CreateHandler);
+
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 builder.Services.AddScoped<ApiCache>();

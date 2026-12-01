@@ -45,7 +45,7 @@ Likes, bookmarks y puntajes rápidos se guardan con `fetch` (`POST /api/reviews/
 | Favoritear películas, series y anime (♥ en la ficha). Públicos en el perfil | `/usuario/{u}/favoritos` |
 | Favoritear actores (♥ en su página) | `/persona/{id}`, `/usuario/{u}/favoritos?ver=actores` |
 | Novedades de favoritos en la actividad: otras entregas de la saga de una película favorita y películas nuevas de un actor favorito. Se revisan al favoritear y una vez por día | `/actividad?ver=favoritos` |
-| Buscar un actor por foto con Gemini. Siempre muestra el más probable; cada nombre se confirma en TMDB y la foto no se guarda | `/personas/buscar-por-foto` |
+| Buscar un actor por foto con Gemini (lupa abajo a la derecha en todas las páginas), subiendo la foto o pegando una URL. Siempre muestra el más probable; cada nombre se confirma en TMDB y la foto no se guarda | lupa → popup, resultados en `/personas/buscar-por-foto` |
 
 ## Stack
 
@@ -185,7 +185,7 @@ En `deploy/.env`, poné `Demo__Seed=true` y una `Demo__Password` (mínimo 8 cara
 - Cookies `HttpOnly`, `SameSite=Lax` y `Secure` sobre HTTPS.
 - Reviews en texto plano, escapadas por Razor. No se acepta HTML.
 - Headers: `Content-Security-Policy` (solo imágenes de TMDB y YouTube, iframes de `youtube-nocookie.com`, sin scripts inline), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` y `Permissions-Policy`.
-- Búsqueda por foto: solo con sesión, 5 por minuto y 20 por día por usuario (200 en todo el sitio). La foto se procesa en memoria y no se guarda; queda solo su hash SHA-256. La key de Gemini va en un header, nunca en la URL.
+- Búsqueda por foto: solo con sesión, 5 por minuto y 20 por día por usuario (200 en todo el sitio). La foto se procesa en memoria y no se guarda; queda solo su hash SHA-256. La key de Gemini va en un header, nunca en la URL. Las imágenes por URL solo se bajan de IPs públicas (puertos 80/443, 4 MB, 10 s): la IP se valida al conectar, también en los redirects, así no se llega a la red interna (SSRF).
 - MySQL sin puertos publicados. Solo `cloudflared` sale a internet. phpMyAdmin escucha solo en `PMA_BIND` (LAN o `127.0.0.1`), pide la contraseña de MySQL y no deja entrar a `root`.
 
 ## Atribuciones

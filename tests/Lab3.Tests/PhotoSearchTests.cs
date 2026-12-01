@@ -188,19 +188,94 @@ public class PhotoSearchTests
     }
 
     [Fact]
-    public async Task Sin_key_de_Gemini_la_funcion_no_aparece()
+    public async Task La_lupa_abre_el_popup_en_todas_las_paginas()
+    {
+        var (app, ana) = await StartAsync();
+        using var _ = app;
+
+        foreach (var page in new[] { "/", "/titulo/pelicula/603", "/personas", "/actividad" })
+        {
+            var html = await ana.GetStringAsync(page);
+            Assert.Contains("data-photo-fab", html);
+            Assert.Contains("data-bs-target=\"#photo-search-modal\"", html);
+            Assert.Contains("Buscar actor con IA", html);
+            Assert.Contains("name=\"foto\"", html);   // desde la PC
+            Assert.Contains("name=\"url\"", html);    // desde una URL
+        }
+
+        // Sin sesión: la lupa está, y el popup explica y manda a iniciar sesión.
+        var anon = await app.Client().GetStringAsync("/titulo/pelicula/603");
+        Assert.Contains("data-photo-fab", anon);
+        Assert.Contains("Iniciá sesión para usarla", anon);
+        Assert.Contains("/cuenta/login?returnUrl=%2Ftitulo%2Fpelicula%2F603", anon);
+        Assert.DoesNotContain("name=\"url\"", anon);
+    }
+
+    [Fact]
+    public async Task Sin_key_de_Gemini_el_popup_avisa()
     {
         var (app, ana) = await StartAsync();
         using var _ = app;
         app.Gemini.IsConfigured = false;
 
+        var home = await ana.GetStringAsync("/");
+        Assert.Contains("data-photo-unavailable", home);
+        Assert.DoesNotContain("name=\"url\"", home);
         Assert.Contains("La búsqueda por foto no está disponible en este momento.", await ana.GetStringAsync(Page));
-        Assert.DoesNotContain(Page, await ana.GetStringAsync("/personas"));
-        Assert.DoesNotContain(Page, await ana.GetStringAsync("/buscar?q=matrix"));
+        await PostAsync(ana, Jpeg());
+        Assert.Equal(0, app.Gemini.Calls);
+    }
 
-        app.Gemini.IsConfigured = true;
-        Assert.Contains(Page, await ana.GetStringAsync("/personas"));
-        Assert.Contains(Page, await ana.GetStringAsync("/buscar?q=matrix"));
+    private static async Task<HttpResponseMessage> PostUrlAsync(HttpClient c, string url)
+    {
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent(await c.GetTokenAsync(Page)), "__RequestVerificationToken" },
+            { new StringContent(url), "url" },
+        };
+        return await c.PostAsync(Page, form);
+    }
+
+    [Fact]
+    public async Task Busca_con_la_url_de_una_imagen()
+    {
+        var (app, ana) = await StartAsync();
+        using var _ = app;
+        app.RemoteImages.Images["https://imagenes.example.com/keanu.jpg"] = Jpeg(5);
+
+        var html = await (await PostUrlAsync(ana, "https://imagenes.example.com/keanu.jpg")).Content.ReadAsStringAsync();
+        Assert.Contains("Lo más probable", html);
+        Assert.Contains("href=\"/persona/6384\"", html);
+        Assert.Equal("image/jpeg", app.Gemini.LastMimeType);
+        Assert.Equal(1, app.WithDb(db => db.PhotoSearches.Count()));
+    }
+
+    [Theory]
+    [InlineData("https://imagenes.example.com/no-existe.jpg", "No pudimos descargar la imagen de esa URL.")]
+    [InlineData("ftp://imagenes.example.com/keanu.jpg", "La URL tiene que empezar con http:// o https://.")]
+    [InlineData("no es una url", "La URL tiene que empezar con http:// o https://.")]
+    [InlineData("https://imagenes.example.com/pagina.html", "Esa URL no lleva a una imagen JPG, PNG o WebP.")]
+    public async Task Errores_de_la_url(string url, string message)
+    {
+        var (app, ana) = await StartAsync();
+        using var _ = app;
+        app.RemoteImages.Images["https://imagenes.example.com/pagina.html"] = "<html>hola</html>"u8.ToArray();
+
+        var html = await (await PostUrlAsync(ana, url)).Content.ReadAsStringAsync();
+        Assert.Contains(System.Net.WebUtility.HtmlEncode(message), html);
+        Assert.Equal(0, app.Gemini.Calls);
+        Assert.Equal(0, app.WithDb(db => db.PhotoSearches.Count()));
+    }
+
+    [Fact]
+    public async Task Sin_foto_ni_url_pide_una()
+    {
+        var (app, ana) = await StartAsync();
+        using var _ = app;
+        var form = new MultipartFormDataContent { { new StringContent(await ana.GetTokenAsync(Page)), "__RequestVerificationToken" } };
+        var html = await (await ana.PostAsync(Page, form)).Content.ReadAsStringAsync();
+        Assert.Contains("Elegí una foto o pegá la URL de una imagen.", html);
+        Assert.Equal(0, app.Gemini.Calls);
     }
 
     [Fact]

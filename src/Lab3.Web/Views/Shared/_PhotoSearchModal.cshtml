@@ -1,0 +1,51 @@
+@inject Lab3.Web.Services.Gemini.IGeminiClient Gemini
+@{
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+@* Lupa flotante abajo a la derecha (en todas las páginas): abre la búsqueda de actor con IA (PLAN-3 fase 22). *@
+<button type="button" class="photo-fab btn btn-warning shadow" data-bs-toggle="modal" data-bs-target="#photo-search-modal"
+        aria-label="Buscar actor por foto con IA" title="Buscar actor por foto con IA" data-photo-fab>
+    <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="21" y1="21" x2="16.2" y2="16.2"></line>
+    </svg>
+</button>
+
+<div class="modal fade" id="photo-search-modal" tabindex="-1" aria-labelledby="photo-search-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="photo-search-title">🔍 Buscar actor con IA</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p>
+                    ¿Viste a alguien en una película o serie y no sabés cómo se llama? Subí una foto de un actor o actriz
+                    (una captura, una foto de prensa o un póster) y la inteligencia artificial de <strong>Google Gemini</strong> te dice quién es.
+                </p>
+                <p class="small text-body-secondary">
+                    Después confirmamos el nombre en TMDB y te llevamos a su filmografía. Funciona con personas conocidas, no con fotos de gente común.
+                </p>
+
+                @if (!Gemini.IsConfigured)
+                {
+                    <div class="alert alert-secondary mb-0" role="status" data-photo-unavailable>
+                        La búsqueda con IA no está disponible en este momento: falta configurar Gemini en el servidor.
+                    </div>
+                }
+                else if (!signedIn)
+                {
+                    <a class="btn btn-warning w-100" href="/cuenta/login?returnUrl=@Uri.EscapeDataString(returnUrl)">Iniciá sesión para usarla</a>
+                }
+                else
+                {
+                    <partial name="_PhotoSearchForm" model='"modal"' />
+                    <p class="small text-body-secondary mt-3 mb-0">
+                        🔒 La foto se envía a Google Gemini para analizarla y Lab3 no la guarda.
+                    </p>
+                }
+            </div>
+        </div>
+    </div>
+</div>

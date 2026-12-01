@@ -386,6 +386,8 @@ Al borrar la cuenta se borra en cascada. Si se borra la persona, `MatchedPersonI
 - La validación de la foto reusa `Avatars.Detect` tal como está, en vez de moverla a una clase `ImageSniffer`.
 - No hay vista previa de la foto antes de subirla, así la CSP no cambia.
 - El rango de "hoy" para los topes es de 24 horas corridas, no el día calendario.
+- **Entrada:** una lupa flotante abajo a la derecha, en todas las páginas, abre un popup centrado que explica la función. En vez de links en `/personas` y en el buscador.
+- **Foto por URL**, además de subirla: el servidor baja la imagen solo de IPs públicas (puertos 80/443, hasta 4 MB, 10 s). La IP se valida en el momento de conectar, también en los redirects (defensa contra SSRF).
 
 **Pendientes** (si no hay cambios, se toma la recomendada):
 

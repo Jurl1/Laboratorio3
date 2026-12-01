@@ -9,7 +9,7 @@
 </nav>
 <h1 class="h3 mb-1">Buscar actor por foto</h1>
 <p class="text-body-secondary small mb-3">
-    Subí una foto de un actor o actriz conocido (una captura, una foto de prensa o un póster) y te decimos quién es.
+    Subí una foto de un actor o actriz conocido (una captura, una foto de prensa o un póster), desde la PC o con una URL, y te decimos quién es.
     Funciona con Gemini, la IA de Google; los datos del actor salen de TMDB.
 </p>
 
@@ -78,14 +78,11 @@ else
         </section>
     }
 
-    <form method="post" action="/personas/buscar-por-foto" enctype="multipart/form-data" asp-antiforgery="true" class="card card-body mb-3">
-        <label for="foto" class="form-label">@(Model.Searched ? "Probar con otra foto" : "Foto")</label>
-        <input id="foto" name="foto" type="file" class="form-control mb-2" accept="image/jpeg,image/png,image/webp" required />
-        <div class="form-text mb-3">JPG, PNG o WebP de hasta 4 MB. Usaste @Model.UsedToday de @Model.DailyLimit búsquedas en las últimas 24 horas.</div>
-        <div>
-            <button type="submit" class="btn btn-warning">Buscar actor</button>
-        </div>
-    </form>
+    <div class="card card-body mb-3">
+        <h2 class="h6 mb-3">@(Model.Searched ? "Probar con otra foto" : "Elegí una foto")</h2>
+        <partial name="_PhotoSearchForm" model='"pagina"' />
+        <div class="form-text mt-2">Usaste @Model.UsedToday de @Model.DailyLimit búsquedas en las últimas 24 horas.</div>
+    </div>
 
     <p class="small text-body-secondary">
         🔒 La foto se envía a Google Gemini para analizarla y Lab3 no la guarda: solo queda una huella (hash) para no repetir la misma búsqueda.

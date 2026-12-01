@@ -141,7 +141,7 @@ docker compose -f deploy/docker-compose.yml logs -f app
 | 19 | Favoritos de películas, series y anime (públicos), `/usuario/{u}/favoritos` (`PLAN-3.md`) | 🧪 Código + tests OK. Migración `FavoritosTitulos` |
 | 20 | Favoritos de actores: tabla `People` + `FavoritePeople` | 🧪 Código + tests OK. Migración `FavoritosPersonas` |
 | 21 | Novedades de favoritos en `/actividad` (sagas y actores), worker diario `FavoritesWatcher` | 🧪 Código + tests OK. Migración `Novedades` |
-| 22 | Buscar actor por foto con Gemini (`/personas/buscar-por-foto`) | 🧪 Código + tests OK con Gemini falso. Migración `BusquedaPorFoto`. Falta `Gemini__ApiKey` y la prueba con fotos reales (paso 0) |
+| 22 | Buscar actor por foto con Gemini: lupa flotante abajo a la derecha → popup (foto de la PC o URL), resultados en `/personas/buscar-por-foto` | 🧪 Código + tests OK con Gemini falso. Migración `BusquedaPorFoto`. Falta `Gemini__ApiKey` y la prueba con fotos reales (paso 0) |
 | Extra | Migración a MySQL 8.4 + phpMyAdmin (requisito de la cátedra). Migración EF única `Inicial` | 🧪 Tests OK en SQLite; el CI los corre también en MySQL. Falta deploy (base nueva, vacía) |
 
 ## Pendientes a confirmar

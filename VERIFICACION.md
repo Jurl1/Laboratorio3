@@ -145,8 +145,9 @@ Con las **dos cuentas**:
 
 ## 7c. Buscar actor por foto (PLAN-3, fase 22, necesita `Gemini__ApiKey`)
 
-- [ ] 7c.1 Sin la key: `/personas` no muestra el botón "📷 Buscar actor por foto" y `/personas/buscar-por-foto` dice que no está disponible.
-- [ ] 7c.2 Con la key en `deploy/.env` y `up -d`: aparece el botón. Subí una foto de un actor muy conocido: muestra **Lo más probable** con su foto de TMDB, la confianza y "También podría ser".
+- [ ] 7c.1 En cualquier página hay una **lupa amarilla abajo a la derecha**. Al tocarla se abre un popup en el centro que explica la búsqueda con IA. Sin la key dice "falta configurar Gemini en el servidor"; sin sesión, "Iniciá sesión para usarla".
+- [ ] 7c.2 Con la key en `deploy/.env` y `up -d`, el popup tiene dos pestañas: **💻 Desde la PC** y **🔗 Desde una URL**. Subí una foto de un actor muy conocido: muestra **Lo más probable** con su foto de TMDB, la confianza y "También podría ser".
+- [ ] 7c.2b Pestaña **Desde una URL**: pegá el link directo a una foto (clic derecho sobre una imagen → "Copiar dirección de imagen"). Da el mismo resultado. Con `http://192.168.0.151:8081` (phpMyAdmin) dice "No pudimos descargar la imagen de esa URL": las direcciones internas están bloqueadas.
 - [ ] 7c.3 Subí una foto sin personas (un paisaje): aparece "Gemini no pudo detectar un actor famoso. Probá con otra foto."
 - [ ] 7c.4 Subí un archivo que no es imagen renombrado a `.jpg`: "La foto tiene que ser JPG, PNG o WebP." (Gemini no se llama).
 - [ ] 7c.5 Repetí la misma foto: el resultado sale al instante (cache) y el contador "Usaste N de 20" sube igual.

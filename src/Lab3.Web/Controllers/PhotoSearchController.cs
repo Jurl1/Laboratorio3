@@ -26,6 +26,7 @@ public class PhotoSearchController(
     AppDbContext db,
     ApiCache cache,
     IOptions<GeminiOptions> options,
+    IRemoteImageFetcher remoteImages,
     TimeProvider clock,
     ILogger<PhotoSearchController> logger) : Controller
 {
@@ -48,7 +49,7 @@ public class PhotoSearchController(
     [HttpPost("")]
     [RequestSizeLimit(5 * 1024 * 1024)]
     [EnableRateLimiting(RateLimits.Photo)]
-    public async Task<IActionResult> Search(IFormFile? foto, CancellationToken ct)
+    public async Task<IActionResult> Search(IFormFile? foto, string? url, CancellationToken ct)
     {
         var me = User.UserId()!;
         var model = NewModel();
@@ -56,17 +57,42 @@ public class PhotoSearchController(
         model.UsedToday = await UsedTodayAsync(me, ct);
         if (!model.Enabled) return View("Index", model);
 
-        // 1) Validar la foto: tamaño y contenido real (no la extensión).
-        if (foto is null || foto.Length == 0)
-            return WithError(model, "Elegí una foto.");
-        if (foto.Length > MaxBytes)
-            return WithError(model, "La foto tiene que pesar hasta 4 MB.");
+        // 1) Topes diarios (por usuario y del sitio), contados en PhotoSearches. Antes de bajar nada.
+        var since = Now.AddHours(-24);
+        if (model.UsedToday >= _opt.DailyPerUser)
+            return WithError(model, "Llegaste al límite de búsquedas por foto de hoy.");
+        if (await db.PhotoSearches.CountAsync(p => p.CreatedAt > since, ct) >= _opt.DailyTotal)
+            return WithError(model, "Se alcanzó el límite de búsquedas por foto de hoy en Lab3. Probá mañana.");
+
+        // 2) La foto: subida desde la PC o bajada de una URL pública (con defensa contra SSRF).
         byte[] image;
-        using (var ms = new MemoryStream((int)foto.Length))
+        var fromUrl = false;
+        if (foto is { Length: > 0 })
         {
+            if (foto.Length > MaxBytes)
+                return WithError(model, "La foto tiene que pesar hasta 4 MB.");
+            using var ms = new MemoryStream((int)foto.Length);
             await foto.CopyToAsync(ms, ct);
             image = ms.ToArray();
         }
+        else if (!string.IsNullOrWhiteSpace(url))
+        {
+            try
+            {
+                image = await remoteImages.FetchAsync(url, MaxBytes, ct);
+                fromUrl = true;
+            }
+            catch (RemoteImageException ex)
+            {
+                return WithError(model, ex.Message);
+            }
+        }
+        else
+        {
+            return WithError(model, "Elegí una foto o pegá la URL de una imagen.");
+        }
+
+        // Contenido real (no la extensión ni el Content-Type que diga el sitio).
         var mime = Avatars.Detect(image) switch
         {
             "jpg" => "image/jpeg",
@@ -75,14 +101,7 @@ public class PhotoSearchController(
             _ => null,
         };
         if (mime is null)
-            return WithError(model, "La foto tiene que ser JPG, PNG o WebP.");
-
-        // 2) Topes diarios (por usuario y del sitio), contados en PhotoSearches.
-        var since = Now.AddHours(-24);
-        if (model.UsedToday >= _opt.DailyPerUser)
-            return WithError(model, "Llegaste al límite de búsquedas por foto de hoy.");
-        if (await db.PhotoSearches.CountAsync(p => p.CreatedAt > since, ct) >= _opt.DailyTotal)
-            return WithError(model, "Se alcanzó el límite de búsquedas por foto de hoy en Lab3. Probá mañana.");
+            return WithError(model, fromUrl ? "Esa URL no lleva a una imagen JPG, PNG o WebP." : "La foto tiene que ser JPG, PNG o WebP.");
 
         // 3) Gemini (o el cache, si la misma foto ya se buscó).
         var hash = Convert.ToHexString(SHA256.HashData(image)).ToLowerInvariant();

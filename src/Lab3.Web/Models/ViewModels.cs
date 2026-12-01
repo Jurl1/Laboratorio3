@@ -625,6 +625,8 @@ public class PhotoSearchViewModel
     /// <summary>False si no hay Gemini__ApiKey: la página avisa que no está disponible.</summary>
     public bool Enabled { get; init; }
     public string? Error { get; set; }
+    /// <summary>Motivo técnico del error (solo para el admin): key inválida, modelo inexistente, sin cuota…</summary>
+    public string? ErrorDetail { get; set; }
     /// <summary>El primero es el más probable.</summary>
     public List<PhotoMatch> Matches { get; set; } = [];
     public int DailyLimit { get; init; }

@@ -13,7 +13,7 @@
 </button>
 
 <div class="modal fade" id="photo-search-modal" tabindex="-1" aria-labelledby="photo-search-title" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
                 <h2 class="modal-title h5" id="photo-search-title">🔍 Buscar actor con IA</h2>
@@ -40,6 +40,7 @@
                 }
                 else
                 {
+                    <div class="mb-3" data-photo-result aria-live="polite"></div>
                     <partial name="_PhotoSearchForm" model='"modal"' />
                     <p class="small text-body-secondary mt-3 mb-0">
                         🔒 La foto se envía a Google Gemini para analizarla y Lab3 no la guarda.

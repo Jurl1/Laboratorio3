@@ -4,6 +4,7 @@ using Lab3.Tests.Infrastructure;
 using Lab3.Web.Controllers;
 using Lab3.Web.Data;
 using Lab3.Web.Services.Gemini;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Lab3.Tests;
 
@@ -265,6 +266,54 @@ public class PhotoSearchTests
         Assert.Contains(System.Net.WebUtility.HtmlEncode(message), html);
         Assert.Equal(0, app.Gemini.Calls);
         Assert.Equal(0, app.WithDb(db => db.PhotoSearches.Count()));
+    }
+
+    [Fact]
+    public async Task Desde_el_popup_devuelve_solo_el_resultado()
+    {
+        var (app, ana) = await StartAsync();
+        using var _ = app;
+        var form = new MultipartFormDataContent { { new StringContent(await ana.GetTokenAsync("/")), "__RequestVerificationToken" } };
+        var file = new ByteArrayContent(Jpeg());
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        form.Add(file, "foto", "foto.jpg");
+        var req = new HttpRequestMessage(HttpMethod.Post, Page) { Content = form };
+        req.Headers.Add(PhotoSearchController.PartialHeader, "1");
+
+        var html = await (await ana.SendAsync(req)).Content.ReadAsStringAsync();
+        Assert.Contains("Lo más probable", html);
+        Assert.Contains("href=\"/persona/6384\"", html);
+        Assert.DoesNotContain("<html", html);           // sin el layout: se inserta en el popup
+        Assert.DoesNotContain("data-photo-fab", html);
+    }
+
+    [Fact]
+    public async Task El_motivo_tecnico_solo_lo_ve_el_admin()
+    {
+        var (app, ana) = await StartAsync();
+        using var _ = app;
+        app.Gemini.Unavailable = true; // FakeGemini: "Gemini: se terminó la cuota."
+
+        var html = await UploadAsync(ana, Jpeg());
+        Assert.Contains(PhotoSearchController.UnavailableMessage, html);
+        Assert.DoesNotContain("data-photo-error-detail", html);
+
+        using (var scope = app.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<ApplicationUser>>();
+            await users.AddToRoleAsync((await users.FindByNameAsync("ana"))!, Lab3.Web.Services.Roles.Admin);
+        }
+        var admin = app.Client();
+        await LoginAsync(admin, "ana");
+        html = await UploadAsync(admin, Jpeg(2));
+        Assert.Contains("data-photo-error-detail", html);
+        Assert.Contains("se terminó la cuota", html);
+    }
+
+    private static async Task LoginAsync(HttpClient c, string user)
+    {
+        var res = await c.PostFormAsync("/cuenta/login", "/cuenta/login", new() { ["Login"] = user, ["Password"] = "clave-segura-123", ["RememberMe"] = "false" });
+        Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
     }
 
     [Fact]

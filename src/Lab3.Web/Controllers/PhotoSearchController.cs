@@ -55,7 +55,7 @@ public class PhotoSearchController(
         var model = NewModel();
         model.Searched = true;
         model.UsedToday = await UsedTodayAsync(me, ct);
-        if (!model.Enabled) return View("Index", model);
+        if (!model.Enabled) return Show(model);
 
         // 1) Topes diarios (por usuario y del sitio), contados en PhotoSearches. Antes de bajar nada.
         var since = Now.AddHours(-24);
@@ -113,6 +113,8 @@ public class PhotoSearchController(
         catch (GeminiUnavailableException ex)
         {
             logger.LogWarning("Gemini no disponible: {Message}", ex.Message);
+            // El motivo real (key inválida, modelo inexistente, sin cuota…) solo lo ve el admin.
+            if (User.IsInRole(Roles.Admin)) model.ErrorDetail = ex.Message;
             return WithError(model, UnavailableMessage);
         }
         if (guess.BlockReason is not null) logger.LogInformation("Gemini no devolvió candidatos: {Reason}", guess.BlockReason);
@@ -152,7 +154,7 @@ public class PhotoSearchController(
         var ids = model.Matches.Select(m => m.Person.Id).ToList();
         var favorites = await db.FavoritePeople.Where(f => f.UserId == me && ids.Contains(f.Person.TmdbId)).Select(f => f.Person.TmdbId).ToListAsync(ct);
         model.Matches = model.Matches.Select(m => m with { IsFavorite = favorites.Contains(m.Person.Id) }).ToList();
-        return View("Index", model);
+        return Show(model);
     }
 
     public static string ConfidenceLabel(double confidence) => confidence switch
@@ -164,11 +166,18 @@ public class PhotoSearchController(
 
     private PhotoSearchViewModel NewModel() => new() { Enabled = gemini.IsConfigured, DailyLimit = _opt.DailyPerUser };
 
-    private ViewResult WithError(PhotoSearchViewModel model, string error)
+    private IActionResult WithError(PhotoSearchViewModel model, string error)
     {
         model.Error = error;
-        return View("Index", model);
+        return Show(model);
     }
+
+    /// <summary>Desde el popup (fetch) se devuelve solo el resultado; sin JS, la página completa.</summary>
+    private IActionResult Show(PhotoSearchViewModel model) =>
+        Request.Headers.ContainsKey(PartialHeader) ? PartialView("_Result", model) : View("Index", model);
+
+    /// <summary>Header que manda el JS del popup para recibir solo el resultado.</summary>
+    public const string PartialHeader = "X-Lab3-Partial";
 
     private Task<int> UsedTodayAsync(string me, CancellationToken ct)
     {

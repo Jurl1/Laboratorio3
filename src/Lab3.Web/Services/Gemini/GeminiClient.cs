@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -16,6 +15,8 @@ public sealed class GeminiOptions
     public string? ApiKey { get; set; }
     /// <summary>Modelo Flash con visión. Confirmar el vigente en la documentación de Google: cambian seguido.</summary>
     public string Model { get; set; } = "gemini-3.5-flash-lite";
+    /// <summary>Se prueban en orden si Google dice que el modelo no existe (404). Separados por coma.</summary>
+    public string FallbackModels { get; set; } = "gemini-3.8-flash,gemini-3.6-flash";
     /// <summary>Búsquedas por usuario en 24 h.</summary>
     public int DailyPerUser { get; set; } = 20;
     /// <summary>Búsquedas de todo el sitio en 24 h (cuida la cuota gratuita).</summary>
@@ -58,20 +59,76 @@ public sealed class GeminiClient(HttpClient http, IOptions<GeminiOptions> option
     {
         if (!IsConfigured) throw new GeminiUnavailableException("Falta configurar Gemini__ApiKey.");
 
-        var body = new
+        // El modelo configurado y, si Google lo dio de baja o lo renombró (404), los de respaldo.
+        var models = new[] { _opt.Model }
+            .Concat(_opt.FallbackModels.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Where(m => m.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        string? lastError = null;
+        foreach (var model in models)
         {
-            contents = new[]
+            var (status, json) = await PostAsync(model, BuildBody(image, mimeType, withSchema: true), ct);
+            if (status is >= 200 and < 300) return Parse(json, logger);
+
+            // 400 que no es de la key: puede que el modelo no acepte el esquema de respuesta. Se reintenta sin él.
+            if (status == 400 && !IsKeyError(json))
             {
-                new
+                logger.LogWarning("Gemini ({Model}) rechazó el pedido con esquema: {Error}. Reintento sin esquema.", model, Describe(status, json));
+                (status, json) = await PostAsync(model, BuildBody(image, mimeType, withSchema: false), ct);
+                if (status is >= 200 and < 300) return Parse(json, logger);
+            }
+
+            lastError = Describe(status, json);
+            logger.LogWarning("Gemini ({Model}) respondió {Error}", model, lastError);
+            if (status != 404) break; // Solo un modelo inexistente justifica probar otro.
+        }
+
+        throw new GeminiUnavailableException(lastError ?? "Gemini no respondió.");
+    }
+
+    private async Task<(int Status, string Json)> PostAsync(string model, object body, CancellationToken ct)
+    {
+        // La key va en un header (no en la URL) para que no quede en ningún log.
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"models/{Uri.EscapeDataString(model)}:generateContent")
+        {
+            Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add("x-goog-api-key", _opt.ApiKey);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+        try
+        {
+            using var response = await http.SendAsync(request, ct);
+            return ((int)response.StatusCode, await response.Content.ReadAsStringAsync(ct));
+        }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            throw new GeminiUnavailableException("Gemini no responde (sin conexión o se pasó el tiempo de espera).", ex);
+        }
+    }
+
+    private static object BuildBody(byte[] image, string mimeType, bool withSchema)
+    {
+        var contents = new[]
+        {
+            new
+            {
+                role = "user",
+                parts = new object[]
                 {
-                    role = "user",
-                    parts = new object[]
-                    {
-                        new { text = Prompt },
-                        new { inlineData = new { mimeType, data = Convert.ToBase64String(image) } },
-                    },
+                    new { text = withSchema ? Prompt : Prompt + " " + JsonInstructions },
+                    new { inlineData = new { mimeType, data = Convert.ToBase64String(image) } },
                 },
             },
+        };
+        if (!withSchema)
+            return new { contents, generationConfig = new { temperature = 0 } };
+
+        return new
+        {
+            contents,
             generationConfig = new
             {
                 temperature = 0,
@@ -100,38 +157,42 @@ public sealed class GeminiClient(HttpClient http, IOptions<GeminiOptions> option
                 },
             },
         };
+    }
 
-        // La key va en un header (no en la URL) para que no quede en ningún log.
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"models/{Uri.EscapeDataString(_opt.Model)}:generateContent")
-        {
-            Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"),
-        };
-        request.Headers.Add("x-goog-api-key", _opt.ApiKey);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+    /// <summary>Sin esquema, el formato se pide en el texto.</summary>
+    public const string JsonInstructions =
+        "Respondé solo con JSON, sin texto alrededor, con este formato: {\"candidatos\":[{\"nombre\":\"...\",\"confianza\":0.0}]}";
 
-        HttpResponseMessage response;
+    private static bool IsKeyError(string json) =>
+        json.Contains("API_KEY_INVALID", StringComparison.Ordinal) || json.Contains("API key not valid", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>"404 NOT_FOUND: models/x is not found…": lo que dice Google, para el log y para el admin. Nunca incluye la key.</summary>
+    public static string Describe(int status, string json)
+    {
+        string? message = null, code = null;
         try
         {
-            response = await http.SendAsync(request, ct);
-        }
-        catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
-        {
-            throw new GeminiUnavailableException("Gemini no responde.", ex);
-        }
-
-        using (response)
-        {
-            var json = await response.Content.ReadAsStringAsync(ct);
-            if (!response.IsSuccessStatusCode)
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("error", out var error))
             {
-                // 429: sin cuota. 5xx: caído. 400/403: key o modelo mal configurados. En ningún caso es culpa de la foto.
-                logger.LogWarning("Gemini respondió {Status}: {Body}", (int)response.StatusCode, json.Length > 500 ? json[..500] : json);
-                throw new GeminiUnavailableException(response.StatusCode == HttpStatusCode.TooManyRequests
-                    ? "Gemini: se terminó la cuota."
-                    : $"Gemini respondió {(int)response.StatusCode}.");
+                message = error.TryGetProperty("message", out var m) ? m.GetString() : null;
+                code = error.TryGetProperty("status", out var s) ? s.GetString() : null;
             }
-            return Parse(json, logger);
         }
+        catch (JsonException) { }
+        var text = $"{status}{(code is null ? "" : " " + code)}{(message is null ? "" : ": " + message)}";
+        if (status == 429) text = "se terminó la cuota (" + text + ")";
+        return text.Length > 300 ? text[..300] + "…" : text;
+    }
+
+    /// <summary>Sin esquema, algunos modelos devuelven el JSON entre ```json y ```.</summary>
+    private static string StripFences(string text)
+    {
+        text = text.Trim();
+        if (!text.StartsWith("```", StringComparison.Ordinal)) return text;
+        var firstLine = text.IndexOf('\n');
+        var end = text.LastIndexOf("```", StringComparison.Ordinal);
+        return firstLine > 0 && end > firstLine ? text[(firstLine + 1)..end].Trim() : text.Trim('`');
     }
 
     /// <summary>Lee la respuesta de generateContent. Público para los tests.</summary>
@@ -163,7 +224,7 @@ public sealed class GeminiClient(HttpClient http, IOptions<GeminiOptions> option
                 }
             }
 
-            using var answer = JsonDocument.Parse(text.ToString());
+            using var answer = JsonDocument.Parse(StripFences(text.ToString()));
             if (!answer.RootElement.TryGetProperty("candidatos", out var list) || list.ValueKind != JsonValueKind.Array)
                 return new ActorGuess([], "respuesta inválida");
 

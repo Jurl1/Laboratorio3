@@ -484,8 +484,10 @@ html { font-size: 15px; }
 
 /* ---------- Búsqueda de actor por foto (PLAN-3 fase 22) ---------- */
 .photo-best { border-left: 4px solid var(--bs-warning); }
-.photo-best-img { width: 120px; }
-.photo-best-img img, .photo-best-img .poster { width: 120px; }
+.photo-best-img { width: 84px; }
+.photo-best-img img, .photo-best-img .poster { width: 84px; }
+/* La página de respaldo tiene el mismo ancho que el popup. */
+.photo-page { max-width: 560px; }
 
 /* Lupa flotante de la búsqueda de actor con IA: abajo a la derecha en todas las páginas. */
 .photo-fab {
@@ -503,3 +505,5 @@ html { font-size: 15px; }
 }
 .photo-fab:focus-visible { outline: 3px solid var(--bs-body-color); outline-offset: 3px; }
 @media print { .photo-fab { display: none; } }
+
+[data-photo-result]:empty { display: none; }

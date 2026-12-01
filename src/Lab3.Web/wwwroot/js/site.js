@@ -97,6 +97,41 @@
     }
   });
 
+  // ---------- Búsqueda de actor con IA: el resultado se muestra dentro del popup ----------
+  document.addEventListener("submit", async (e) => {
+    const form = e.target.closest("#photo-search-modal form[data-photo-form]");
+    if (!form) return;
+    e.preventDefault();
+    const box = form.closest(".modal-body").querySelector("[data-photo-result]");
+    const button = form.querySelector("button[type=submit]");
+    const label = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Analizando la foto con Gemini…';
+    try {
+      const res = await fetch(form.action, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "RequestVerificationToken": token, "X-Lab3-Partial": "1" },
+        body: new FormData(form),
+      });
+      if (res.redirected && new URL(res.url).pathname.startsWith("/cuenta/login")) {
+        window.location.href = res.url;
+        return;
+      }
+      box.innerHTML = res.ok
+        ? await res.text()
+        : res.status === 429
+          ? '<div class="alert alert-warning mb-0">Esperá un minuto antes de buscar de nuevo.</div>'
+          : '<div class="alert alert-warning mb-0">No se pudo hacer la búsqueda. Probá de nuevo.</div>';
+      form.reset();
+    } catch {
+      box.innerHTML = '<div class="alert alert-warning mb-0">No se pudo hacer la búsqueda. Revisá tu conexión.</div>';
+    } finally {
+      button.disabled = false;
+      button.innerHTML = label;
+    }
+  });
+
   // ---------- Spoilers ----------
   document.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-spoiler-toggle]");

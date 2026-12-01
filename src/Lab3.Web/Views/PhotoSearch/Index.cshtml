@@ -1,90 +1,30 @@
 @model PhotoSearchViewModel
 @{
     ViewData["Title"] = "Buscar actor por foto";
-    var best = Model.Matches.FirstOrDefault();
 }
-
-<nav aria-label="breadcrumb" class="small mb-2">
-    <a class="link-secondary" href="/personas">← Personas</a>
-</nav>
-<h1 class="h3 mb-1">Buscar actor por foto</h1>
-<p class="text-body-secondary small mb-3">
-    Subí una foto de un actor o actriz conocido (una captura, una foto de prensa o un póster), desde la PC o con una URL, y te decimos quién es.
-    Funciona con Gemini, la IA de Google; los datos del actor salen de TMDB.
-</p>
-
-@if (!Model.Enabled)
-{
-    <div class="alert alert-secondary" role="status">La búsqueda por foto no está disponible en este momento.</div>
-}
-else
-{
-    @if (Model.Error is not null)
-    {
-        <div class="alert alert-warning" role="alert" data-photo-error>@Model.Error</div>
-    }
-
-    @if (best is not null)
-    {
-        <section class="mb-4" data-photo-results>
-            <h2 class="h5 section-title">Resultado</h2>
-            <div class="card mb-3 photo-best">
-                <div class="card-body d-flex gap-3 align-items-start">
-                    <a href="/persona/@best.Person.Id" class="flex-shrink-0 photo-best-img">
-                        @if (Display.Image(best.Person.ProfilePath, "w185") is { } photo)
-                        {
-                            <img src="@photo" alt="@best.Person.Name" class="rounded" />
-                        }
-                        else
-                        {
-                            <div class="poster rounded"><div class="poster-placeholder fs-3">@Display.Initials(best.Person.Name)</div></div>
-                        }
-                    </a>
-                    <div class="min-w-0">
-                        <p class="small text-body-secondary mb-1">Lo más probable</p>
-                        <h3 class="h4 mb-1"><a class="link-body-emphasis text-decoration-none" href="/persona/@best.Person.Id">@best.Person.Name</a></h3>
-                        @if (best.Person.KnownFor is not null)
-                        {
-                            <p class="small text-body-secondary mb-2">@best.Person.KnownFor</p>
-                        }
-                        <p class="mb-2">
-                            <span class="badge @(best.Low ? "text-bg-secondary" : "text-bg-success")">Confianza @best.Confidence.ToLowerInvariant()</span>
-                            @if (best.Low)
-                            {
-                                <span class="small text-body-secondary ms-1">Puede no ser correcto.</span>
-                            }
-                        </p>
-                        <div class="d-flex flex-wrap gap-2">
-                            <a class="btn btn-warning" href="/persona/@best.Person.Id">Ver filmografía</a>
-                            <partial name="_FavoriteButton" model='new FavoriteButton($"/favoritos/persona/{best.Person.Id}", best.IsFavorite, $"/persona/{best.Person.Id}")' />
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            @if (Model.Matches.Count > 1)
-            {
-                <h3 class="h6 text-body-secondary">También podría ser</h3>
-                <ul class="list-unstyled d-flex flex-wrap gap-3">
-                    @foreach (var m in Model.Matches.Skip(1))
-                    {
-                        <li class="d-flex align-items-center gap-2">
-                            <a class="link-body-emphasis" href="/persona/@m.Person.Id">@m.Person.Name</a>
-                            <span class="badge text-bg-secondary">Confianza @m.Confidence.ToLowerInvariant()</span>
-                        </li>
-                    }
-                </ul>
-            }
-        </section>
-    }
-
-    <div class="card card-body mb-3">
-        <h2 class="h6 mb-3">@(Model.Searched ? "Probar con otra foto" : "Elegí una foto")</h2>
-        <partial name="_PhotoSearchForm" model='"pagina"' />
-        <div class="form-text mt-2">Usaste @Model.UsedToday de @Model.DailyLimit búsquedas en las últimas 24 horas.</div>
-    </div>
-
-    <p class="small text-body-secondary">
-        🔒 La foto se envía a Google Gemini para analizarla y Lab3 no la guarda: solo queda una huella (hash) para no repetir la misma búsqueda.
+@* Página de respaldo (sin JS o con link directo). Con JS, todo pasa dentro del popup de la lupa. *@
+<div class="photo-page mx-auto">
+    <h1 class="h4 mb-1">🔍 Buscar actor con IA</h1>
+    <p class="text-body-secondary small mb-3">
+        Subí una foto de un actor o actriz conocido, desde la PC o con una URL, y Gemini te dice quién es. Los datos del actor salen de TMDB.
     </p>
-}
+
+    @if (Model.Searched || !Model.Enabled)
+    {
+        <div class="mb-3">
+            <partial name="_Result" model="Model" />
+        </div>
+    }
+
+    @if (Model.Enabled)
+    {
+        <div class="card card-body mb-3">
+            <h2 class="h6 mb-3">@(Model.Searched ? "Probar con otra foto" : "Elegí una foto")</h2>
+            <partial name="~/Views/Shared/_PhotoSearchForm.cshtml" model='"pagina"' />
+            <div class="form-text mt-2">Usaste @Model.UsedToday de @Model.DailyLimit búsquedas en las últimas 24 horas.</div>
+        </div>
+        <p class="small text-body-secondary">
+            🔒 La foto se envía a Google Gemini para analizarla y Lab3 no la guarda: solo queda una huella (hash) para no repetir la misma búsqueda.
+        </p>
+    }
+</div>

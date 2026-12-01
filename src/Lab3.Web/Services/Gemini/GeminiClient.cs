@@ -19,6 +19,10 @@ public sealed class GeminiOptions
     public string FallbackModels { get; set; } = "gemini-3.8-flash,gemini-3.6-flash";
     /// <summary>Espera antes de reintentar cuando Google responde 503 (modelo saturado).</summary>
     public double RetryDelaySeconds { get; set; } = 1.5;
+    /// <summary>Máximo por pedido: los modelos nuevos "piensan" antes de responder y pueden tardar.</summary>
+    public double RequestTimeoutSeconds { get; set; } = 45;
+    /// <summary>Máximo de toda la búsqueda, reintentos incluidos (Cloudflare corta a los 100 s).</summary>
+    public double TotalTimeoutSeconds { get; set; } = 85;
     /// <summary>Búsquedas por usuario en 24 h.</summary>
     public int DailyPerUser { get; set; } = 20;
     /// <summary>Búsquedas de todo el sitio en 24 h (cuida la cuota gratuita).</summary>
@@ -66,25 +70,34 @@ public sealed class GeminiClient(HttpClient http, IOptions<GeminiOptions> option
     {
         if (!IsConfigured) throw new GeminiUnavailableException("Falta configurar Gemini__ApiKey.");
 
-        // El modelo configurado y, si Google lo dio de baja o lo renombró (404), los de respaldo.
+        // El modelo configurado y, si Google lo dio de baja o lo renombró (404) o está saturado, los de respaldo.
         var models = new[] { _opt.Model }
             .Concat(_opt.FallbackModels.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             .Where(m => m.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
+        // Tope total (reintentos incluidos): Cloudflare corta las respuestas a los 100 s.
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(TimeSpan.FromSeconds(_opt.TotalTimeoutSeconds));
+
         string? lastError = null;
         int? lastStatus = null;
         foreach (var model in models)
         {
-            var (status, json) = await PostAsync(model, BuildBody(image, mimeType, withSchema: true), ct);
+            if (budget.IsCancellationRequested) break;
+            var (status, json) = await PostAsync(model, BuildBody(image, mimeType, withSchema: true), budget.Token, ct);
 
-            // 500/503: el modelo está saturado del lado de Google ("try again later"). Un reintento corto.
-            if (IsOverloaded(status))
+            // 500/502/503: el modelo está saturado del lado de Google ("try again later"). Un reintento corto.
+            if (status is 500 or 502 or 503 && !budget.IsCancellationRequested)
             {
                 logger.LogWarning("Gemini ({Model}) saturado ({Status}). Reintento en {Delay} s.", model, status, _opt.RetryDelaySeconds);
-                if (_opt.RetryDelaySeconds > 0) await Task.Delay(TimeSpan.FromSeconds(_opt.RetryDelaySeconds), ct);
-                (status, json) = await PostAsync(model, BuildBody(image, mimeType, withSchema: true), ct);
+                try
+                {
+                    if (_opt.RetryDelaySeconds > 0) await Task.Delay(TimeSpan.FromSeconds(_opt.RetryDelaySeconds), budget.Token);
+                    (status, json) = await PostAsync(model, BuildBody(image, mimeType, withSchema: true), budget.Token, ct);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
             }
             if (status is >= 200 and < 300) return Parse(json, logger);
 
@@ -92,14 +105,14 @@ public sealed class GeminiClient(HttpClient http, IOptions<GeminiOptions> option
             if (status == 400 && !IsKeyError(json))
             {
                 logger.LogWarning("Gemini ({Model}) rechazó el pedido con esquema: {Error}. Reintento sin esquema.", model, Describe(status, json));
-                (status, json) = await PostAsync(model, BuildBody(image, mimeType, withSchema: false), ct);
+                (status, json) = await PostAsync(model, BuildBody(image, mimeType, withSchema: false), budget.Token, ct);
                 if (status is >= 200 and < 300) return Parse(json, logger);
             }
 
             lastError = Describe(status, json);
             lastStatus = status;
             logger.LogWarning("Gemini ({Model}) respondió {Error}", model, lastError);
-            // Modelo inexistente o saturado: se prueba el siguiente. Key mal, sin cuota u otro error: no tiene sentido.
+            // Modelo inexistente, saturado o que tardó demasiado: se prueba el siguiente. Key mal, sin cuota u otro error: no tiene sentido.
             if (status != 404 && !IsOverloaded(status)) break;
         }
 
@@ -108,7 +121,11 @@ public sealed class GeminiClient(HttpClient http, IOptions<GeminiOptions> option
 
     private static bool IsOverloaded(int status) => status is 500 or 502 or 503 or 504;
 
-    private async Task<(int Status, string Json)> PostAsync(string model, object body, CancellationToken ct)
+    /// <summary>
+    /// Un pedido a Gemini con su propio tiempo máximo. Si se pasa, devuelve 504 (como "saturado") para probar otro modelo.
+    /// Sin conexión (DNS, red) tira la excepción con el motivo real.
+    /// </summary>
+    private async Task<(int Status, string Json)> PostAsync(string model, object body, CancellationToken budget, CancellationToken userCt)
     {
         // La key va en un header (no en la URL) para que no quede en ningún log.
         using var request = new HttpRequestMessage(HttpMethod.Post, $"models/{Uri.EscapeDataString(model)}:generateContent")
@@ -118,14 +135,26 @@ public sealed class GeminiClient(HttpClient http, IOptions<GeminiOptions> option
         request.Headers.Add("x-goog-api-key", _opt.ApiKey);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(budget);
+        timeout.CancelAfter(TimeSpan.FromSeconds(_opt.RequestTimeoutSeconds));
+        var started = DateTime.UtcNow;
         try
         {
-            using var response = await http.SendAsync(request, ct);
-            return ((int)response.StatusCode, await response.Content.ReadAsStringAsync(ct));
+            using var response = await http.SendAsync(request, timeout.Token);
+            var json = await response.Content.ReadAsStringAsync(timeout.Token);
+            logger.LogInformation("Gemini ({Model}) respondió {Status} en {Seconds:0.0} s", model, (int)response.StatusCode, (DateTime.UtcNow - started).TotalSeconds);
+            return ((int)response.StatusCode, json);
         }
-        catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+        catch (OperationCanceledException) when (!userCt.IsCancellationRequested)
         {
-            throw new GeminiUnavailableException("Gemini no responde (sin conexión o se pasó el tiempo de espera).", ex);
+            var seconds = (DateTime.UtcNow - started).TotalSeconds;
+            logger.LogWarning("Gemini ({Model}) no respondió en {Seconds:0.0} s", model, seconds);
+            return (504, JsonSerializer.Serialize(new { error = new { status = "TIMEOUT", message = $"{model} tardó más de {seconds:0} s en responder." } }));
+        }
+        catch (HttpRequestException ex)
+        {
+            logger.LogWarning(ex, "Gemini ({Model}): sin conexión", model);
+            throw new GeminiUnavailableException($"Sin conexión con Gemini: {ex.Message}", ex);
         }
     }
 

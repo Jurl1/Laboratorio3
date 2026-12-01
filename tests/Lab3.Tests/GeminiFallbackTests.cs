@@ -126,6 +126,50 @@ public class GeminiFallbackTests
         Assert.Equal("503 UNAVAILABLE: The model is overloaded. Please try again later.", ex.Message);
     }
 
+    /// <summary>El primer modelo no contesta nunca (se queda pensando); el segundo sí.</summary>
+    private sealed class SlowFirstHandler : HttpMessageHandler
+    {
+        public List<string> Urls { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Urls.Add(request.RequestUri!.ToString());
+            if (Urls.Count == 1) await Task.Delay(Timeout.Infinite, ct);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(Ok("""{"candidatos":[{"nombre":"Keanu Reeves","confianza":0.9}]}"""), Encoding.UTF8, "application/json"),
+            };
+        }
+    }
+
+    [Fact]
+    public async Task Si_un_modelo_tarda_demasiado_prueba_otro()
+    {
+        var handler = new SlowFirstHandler();
+        var http = new HttpClient(handler) { BaseAddress = new Uri("https://generativelanguage.googleapis.com/v1beta/") };
+        var opt = Options.Create(new GeminiOptions { ApiKey = "clave", Model = "lento", FallbackModels = "rapido", RequestTimeoutSeconds = 0.3, RetryDelaySeconds = 0 });
+        var client = new GeminiClient(http, opt, NullLogger<GeminiClient>.Instance);
+
+        var guess = await client.IdentifyActorAsync(Jpeg, "image/jpeg");
+
+        Assert.Equal("Keanu Reeves", guess.Candidates.Single().Name);
+        Assert.Contains("models/lento:", handler.Urls[0]);
+        Assert.Contains("models/rapido:", handler.Urls[1]);
+    }
+
+    [Fact]
+    public async Task Si_todos_tardan_demasiado_lo_dice()
+    {
+        var handler = new SlowFirstHandler();
+        var http = new HttpClient(handler) { BaseAddress = new Uri("https://generativelanguage.googleapis.com/v1beta/") };
+        var opt = Options.Create(new GeminiOptions { ApiKey = "clave", Model = "lento", FallbackModels = "", RequestTimeoutSeconds = 0.3 });
+        var client = new GeminiClient(http, opt, NullLogger<GeminiClient>.Instance);
+
+        var ex = await Assert.ThrowsAsync<GeminiUnavailableException>(() => client.IdentifyActorAsync(Jpeg, "image/jpeg"));
+        Assert.True(ex.Overloaded);
+        Assert.StartsWith("504 TIMEOUT: lento tardó más de", ex.Message);
+    }
+
     [Fact]
     public async Task Si_ningun_modelo_existe_avisa_el_ultimo_error()
     {

@@ -128,7 +128,7 @@ public class PhotoSearchTests
         app.Gemini.Overloaded = true;
 
         var html = await UploadAsync(ana, Jpeg());
-        Assert.Contains("Gemini está saturado en este momento (es del lado de Google). Probá de nuevo en un minuto.", html);
+        Assert.Contains("Gemini está saturado o tardó demasiado en responder (es del lado de Google). Probá de nuevo en un minuto.", html);
         Assert.Equal(0, app.WithDb(db => db.PhotoSearches.Count()));
     }
 

@@ -147,7 +147,8 @@ builder.Services.AddHttpClient<IYouTubeClient, YouTubeClient>(c =>
 builder.Services.AddHttpClient<IGeminiClient, GeminiClient>(c =>
 {
     c.BaseAddress = new Uri("https://generativelanguage.googleapis.com/v1beta/");
-    c.Timeout = TimeSpan.FromSeconds(20);
+    // Los tiempos los maneja GeminiClient (45 s por pedido, 85 s en total): el HttpClient no corta antes.
+    c.Timeout = TimeSpan.FromSeconds(120);
 });
 
 // Imágenes por URL (búsqueda por foto): solo IPs públicas, puertos 80/443, 10 s y 4 MB como máximo.

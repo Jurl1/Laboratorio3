@@ -16,6 +16,8 @@ services:
       # Búsqueda de actor por foto (PLAN-3 fase 22). Sin key, la función no aparece.
       Gemini__ApiKey: ${Gemini__ApiKey:-}
       Gemini__Model: ${Gemini__Model:-gemini-3.5-flash-lite}
+      # Respaldo si el modelo está saturado (503), tarda o no existe. Separados por coma.
+      Gemini__FallbackModels: ${Gemini__FallbackModels:-gemini-3.1-flash-lite,gemini-3.8-flash,gemini-3.6-flash}
       Gemini__DailyPerUser: ${Gemini__DailyPerUser:-20}
       Gemini__DailyTotal: ${Gemini__DailyTotal:-200}
       Smtp__Host: ${Smtp__Host:-}

@@ -15,12 +15,15 @@ public sealed class GeminiOptions
     public string? ApiKey { get; set; }
     /// <summary>Modelo Flash con visión. Confirmar el vigente en la documentación de Google: cambian seguido.</summary>
     public string Model { get; set; } = "gemini-3.5-flash-lite";
-    /// <summary>Se prueban en orden si el modelo no existe (404) o está saturado (503). Separados por coma.</summary>
-    public string FallbackModels { get; set; } = "gemini-3.8-flash,gemini-3.6-flash";
+    /// <summary>
+    /// Se prueban en orden si el modelo no existe (404), está saturado (503) o tarda demasiado. Separados por coma.
+    /// Primero los Lite: tienen menos demanda y para reconocer una cara alcanzan.
+    /// </summary>
+    public string FallbackModels { get; set; } = "gemini-3.1-flash-lite,gemini-3.8-flash,gemini-3.6-flash";
     /// <summary>Espera antes de reintentar cuando Google responde 503 (modelo saturado).</summary>
     public double RetryDelaySeconds { get; set; } = 1.5;
     /// <summary>Máximo por pedido: los modelos nuevos "piensan" antes de responder y pueden tardar.</summary>
-    public double RequestTimeoutSeconds { get; set; } = 45;
+    public double RequestTimeoutSeconds { get; set; } = 25;
     /// <summary>Máximo de toda la búsqueda, reintentos incluidos (Cloudflare corta a los 100 s).</summary>
     public double TotalTimeoutSeconds { get; set; } = 85;
     /// <summary>Búsquedas por usuario en 24 h.</summary>
